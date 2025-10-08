@@ -27,7 +27,8 @@ const ManageLeaves = () => {
   const [rejectingNowId, setRejectingNowId] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLocation, setSelectedLocation] = useState(null);
-const [locationInfo, setLocationInfo] = useState(null);
+const [infoModalData, setInfoModalData] = useState(null);
+
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -276,16 +277,19 @@ const [locationInfo, setLocationInfo] = useState(null);
       View Location
     </button>
     <button
-      onClick={() => {
-        const ip = leave.ipAddress === "::1" ? "127.0.0.1" : leave.ipAddress?.replace(/\.\d+$/, ".xxx");
-        toast(
-          `📍 Leave Applied From:\nLatitude: ${leave.latitude.toFixed(4)}\nLongitude: ${leave.longitude.toFixed(4)}\nIP Address: ${ip}`
-        );
-      }}
-      className="bg-indigo-600 text-white px-4 py-1 rounded hover:bg-indigo-700"
-    >
-      More Info
-    </button>
+  onClick={() => {
+    const ip = leave.ipAddress === "::1" ? "127.0.0.1" : leave.ipAddress?.replace(/\.\d+$/, ".xxx");
+    setInfoModalData({
+      latitude: leave.latitude,
+      longitude: leave.longitude,
+      ip: ip,
+    });
+  }}
+  className="bg-indigo-600 text-white px-4 py-1 rounded hover:bg-indigo-700"
+>
+  More Info
+</button>
+
   </div>
 )}
 
@@ -378,6 +382,23 @@ const [locationInfo, setLocationInfo] = useState(null);
           </div>
         </div>
       )}
+      {infoModalData && (
+  <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+    <div className="bg-white rounded-lg p-6 w-full max-w-sm shadow-lg relative">
+      <button
+        onClick={() => setInfoModalData(null)}
+        className="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded"
+      >
+        Close
+      </button>
+      <h3 className="text-lg font-bold mb-3 text-indigo-700">Leave Location Info</h3>
+      <p><strong>Latitude:</strong> {infoModalData.latitude}</p>
+      <p><strong>Longitude:</strong> {infoModalData.longitude}</p>
+      <p><strong>IP Address:</strong> {infoModalData.ip}</p>
+    </div>
+  </div>
+)}
+
 
       <Footer />
     </div>
