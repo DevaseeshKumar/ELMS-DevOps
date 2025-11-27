@@ -192,48 +192,52 @@ const LeaveHistory = () => {
       <div className="bg-white shadow rounded p-6 mt-6 flex justify-center">
   <div>
     <h2 className="text-md font-semibold mb-4 text-center">My Leave Calendar</h2>
-    <Calendar 
-      tileClassName={({ date, view }) => {
-        if (view === "month") {
-          const matchedLeave = leaves.find((leave) => {
-            const start = new Date(leave.startDate);
-            const end = new Date(leave.endDate);
-            return (
-              leave.status === "Approved" &&
-              date >= start &&
-              date <= end
-            );
-          });
+    <Calendar
+  tileClassName={({ date, view }) => {
+    if (view !== "month") return null;
 
-          if (matchedLeave) {
-            const type = matchedLeave.leaveType.toLowerCase();
-            if (type.includes("earned")) return "!bg-cyan-200 !text-cyan-900 font-semibold text-center rounded";
-            if (type.includes("sick")) return "!bg-purple-200 !text-purple-900 font-semibold text-center rounded";
-            if (type.includes("casual")) return "!bg-orange-200 !text-orange-900 font-semibold text-center rounded";
-            return "!bg-gray-200 !text-gray-900 font-semibold text-center rounded";
-          }
-        }
-        return null;
-      }}
+    // Find all leaves where the date falls between start and end
+    const matchedLeaves = leaves.filter((leave) => {
+      if (leave.status !== "Approved") return false;
+      const start = new Date(leave.startDate);
+      const end = new Date(leave.endDate);
+      return date >= start && date <= end;
+    });
 
-      tileContent={({ date, view }) => {
-        if (view === "month") {
-          const matchedLeave = leaves.find((leave) => {
-            const start = new Date(leave.startDate);
-            const end = new Date(leave.endDate);
-            return (
-              leave.status === "Approved" &&
-              date >= start &&
-              date <= end
-            );
-          });
+    if (matchedLeaves.length === 0) return null;
 
-          return matchedLeave ? (
-            <abbr title={`${matchedLeave.leaveType} Leave`} className="no-underline" />
-          ) : null;
-        }
-      }}
-    />
+    // Priority (Earned > Sick > Casual)
+    let colorClass = "";
+
+    matchedLeaves.forEach((leave) => {
+      const t = leave.leaveType.toLowerCase();
+      if (t.includes("earned")) colorClass = "!bg-cyan-300 !text-cyan-900";
+      if (t.includes("sick")) colorClass = "!bg-purple-300 !text-purple-900";
+      if (t.includes("casual")) colorClass = "!bg-orange-300 !text-orange-900";
+    });
+
+    return `rounded-full font-semibold ${colorClass}`;
+  }}
+
+  tileContent={({ date, view }) => {
+    if (view !== "month") return null;
+
+    const matched = leaves.find((leave) => {
+      if (leave.status !== "Approved") return false;
+      const start = new Date(leave.startDate);
+      const end = new Date(leave.endDate);
+      return date >= start && date <= end;
+    });
+
+    return matched ? (
+      <abbr
+        title={`${matched.leaveType} Leave`}
+        className="no-underline"
+      ></abbr>
+    ) : null;
+  }}
+/>
+
   </div>
 </div>
 
