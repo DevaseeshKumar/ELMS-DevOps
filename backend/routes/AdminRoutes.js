@@ -54,34 +54,22 @@ router.put("/change-password", checkAdminSession, changeAdminPassword);
 router.get("/hrs", checkAdminSession, getAllHRs);
 
 // HR approval routes
-router.get("/pending-hrs", getPendingHRs);
-router.put("/hr-status/:id", updateHRApproval);
+router.get("/pending-hrs", checkAdminSession, getPendingHRs);
+router.put("/hr-status/:id", checkAdminSession, updateHRApproval);
 
 router.delete("/hr/:id", checkAdminSession, deleteHR);
 router.put("/hr/:id", checkAdminSession, updateHRDetails);
-router.get("/hr/:id", checkAdminSession, async (req, res) => {
-  try {
-    const hr = await HR.findById(req.params.id);
-    if (!hr) {
-      return res.status(404).json({ message: "HR not found" });
-    }
-    res.status(200).json(hr); 
-  } catch (err) {
-    console.error("Error fetching HR by ID:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-});
-router.get("/hr/:id", checkAdminSession, getSingleHR); // 👈 NEW
+router.get("/hr/:id", checkAdminSession, getSingleHR);
 router.get("/employees", checkAdminSession, getAllEmployees);
 router.get("/employee/:id", checkAdminSession, getEmployeeById);
 router.put("/employee/:id", checkAdminSession, updateEmployee);
 router.delete("/employee/:id", checkAdminSession, deleteEmployee);
 
 // Employee management routes
-router.post("/add-employee", addEmployee);
+router.post("/add-employee", checkAdminSession, addEmployee);
 
-router.put("/leave-decision/:leaveId", handleLeave);
-router.get("/leaves", getAllLeaveRequests);
+router.put("/leave-decision/:leaveId", checkAdminSession, handleLeave);
+router.get("/leaves", checkAdminSession, getAllLeaveRequests);
 
 router.post(
   "/upload-profile-picture",
@@ -90,7 +78,7 @@ router.post(
   uploadAdminProfilePicture
 );
 router.delete(
-  "/remove-profile-picture",  
+  "/remove-profile-picture",
   checkAdminSession,
   removeAdminProfilePicture
 );

@@ -3,94 +3,115 @@ const HR = require("../models/HR");
 const Employee = require("../models/Employee");
 const Leave = require("../models/Leave");
 const bcrypt = require("bcryptjs");
-const crypto = require("crypto");
-const nodemailer = require("nodemailer");
-
-const EMAIL_USER = process.env.EMAIL_USER;
-const EMAIL_PASS = process.env.EMAIL_PASS;
-const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
-
-// Mail transporter
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: EMAIL_USER,
-    pass: EMAIL_PASS
-  }
-});
+const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
+const { generateResetToken } = require("../utils/tokenUtils");
+const {
+  sendAdminWelcomeEmail,
+  sendPasswordResetEmail,
+  sendHRApprovalEmail,
+  sendHRRejectionEmail,
+  sendEmployeeWelcomeEmail,
+  sendLeaveDecisionEmail
+} = require("../utils/emailService");
+const { isValidEmail } = require("../middleware/validation");
 
 // ✅ Create Admin
 const createAdmin = async (req, res) => {
   const { username, email, password } = req.body;
-  if (!username || !email || !password)
+
+  if (!username || !email || !password) {
     return res.status(400).json({ message: "All fields are required" });
+  }
 
   try {
-    const existingAdmin = await Admin.findOne({ email });
-    if (existingAdmin)
-      return res.status(409).json({ message: "Admin already exists" });
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    if (password.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters" });
+    }
+
+    const existingAdmin = await Admin.findOne({ email });
+    if (existingAdmin) {
+      return res.status(409).json({ message: "Admin already exists" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
     const newAdmin = new Admin({ username, email, password: hashedPassword });
     await newAdmin.save();
 
-    await transporter.sendMail({
-      from: `"ELMS Support" <${EMAIL_USER}>`,
-      to: email,
-      subject: "Admin Registration Successful",
-      text: `Hi ${username},\n\nYour admin account is ready.\nLogin here: ${FRONTEND_URL}/login\n\n- ELMS`
-    });
+    await sendAdminWelcomeEmail(email, username);
 
     res.status(201).json({ message: "Admin created and email sent", adminId: newAdmin._id });
   } catch (err) {
     console.error("Create Admin Error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to create admin" });
   }
 };
 
 // ✅ Admin Login
 const loginAdmin = async (req, res) => {
   const { email, password } = req.body;
-  const admin = await Admin.findOne({ email });
 
-  if (!admin || !(await bcrypt.compare(password, admin.password))) {
-    return res.status(401).json({ message: "Invalid credentials" });
+  try {
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
+
+    const admin = await Admin.findOne({ email });
+    if (!admin) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    const isMatch = await bcrypt.compare(password, admin.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    // Save in session
+    req.session.admin = {
+      _id: admin._id,
+      username: admin.username,
+      email: admin.email
+    };
+
+    res.json({ message: "Login successful" });
+  } catch (err) {
+    console.error("Admin login error:", err);
+    res.status(500).json({ message: "Login failed. Please try again" });
   }
-
-  // Save in session
-  req.session.admin = {
-    _id: admin._id,
-    username: admin.username,
-    email: admin.email,
-  };
-
-  res.json({ message: "Login successful" });
 };
 
 // ✅ Forgot Password
 const forgotPassword = async (req, res) => {
   const { email } = req.body;
-  try {
-    const admin = await Admin.findOne({ email });
-    if (!admin) return res.status(404).json({ message: "Admin not found" });
 
-    const token = crypto.randomBytes(32).toString("hex");
+  try {
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
+
+    const admin = await Admin.findOne({ email });
+    if (!admin) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
+
+    const { token, expiry } = generateResetToken();
     admin.resetToken = token;
-    admin.resetTokenExpiry = Date.now() + 15 * 60 * 1000;
+    admin.resetTokenExpiry = expiry;
     await admin.save();
 
-    const resetUrl = `${FRONTEND_URL}/reset-password/${token}`;
-    await transporter.sendMail({
-      from: `"ELMS Support" <${EMAIL_USER}>`,
-      to: email,
-      subject: "Reset Your Password",
-      text: `Click to reset: ${resetUrl}\nValid for 15 minutes.`
-    });
+    await sendPasswordResetEmail(email, token, "admin");
 
     res.json({ message: "Reset email sent" });
   } catch (err) {
     console.error("Forgot password error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to send reset email" });
   }
 };
 
@@ -100,15 +121,24 @@ const resetPassword = async (req, res) => {
   const { newPassword } = req.body;
 
   try {
+    if (!newPassword) {
+      return res.status(400).json({ message: "New password is required" });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters" });
+    }
+
     const admin = await Admin.findOne({
       resetToken: token,
       resetTokenExpiry: { $gt: Date.now() }
     });
 
-    if (!admin)
+    if (!admin) {
       return res.status(400).json({ message: "Invalid or expired token" });
+    }
 
-    admin.password = await bcrypt.hash(newPassword, 10);
+    admin.password = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
     admin.resetToken = undefined;
     admin.resetTokenExpiry = undefined;
     await admin.save();
@@ -116,63 +146,60 @@ const resetPassword = async (req, res) => {
     res.json({ message: "Password reset successful" });
   } catch (err) {
     console.error("Reset password error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to reset password" });
   }
 };
 
 // ✅ Get Pending HRs
 const getPendingHRs = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const hrs = await HR.find({ isApproved: false });
     res.json(hrs);
   } catch (err) {
     console.error("Fetch pending HRs error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to fetch pending HRs" });
   }
 };
 
+// ✅ Update HR Approval
 const updateHRApproval = async (req, res) => {
   const { id } = req.params;
   const { approve } = req.body;
 
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const hr = await HR.findById(id);
-    if (!hr) return res.status(404).json({ message: "HR not found" });
+    if (!hr) {
+      return res.status(404).json({ message: "HR not found" });
+    }
 
     if (approve) {
       hr.isApproved = true;
 
-      const token = crypto.randomBytes(32).toString("hex");
+      const { token, expiry } = generateResetToken();
       hr.resetToken = token;
-      hr.resetTokenExpiry = Date.now() + 15 * 60 * 1000;
+      hr.resetTokenExpiry = expiry;
 
-      const resetUrl = `${FRONTEND_URL}/hr/reset-password/${token}`;
-
-      await transporter.sendMail({
-        from: `"ELMS Support" <${EMAIL_USER}>`,
-        to: hr.email,
-        subject: "Set Your Password to Activate Your HR Account",
-        text: `Hi ${hr.username},\n\nYour HR account has been approved!\nSet your password here: ${resetUrl}\n\nThis link expires in 15 minutes.\n\n- ELMS Team`,
-      });
-
-      await hr.save(); // ✅ Save only if approved
+      await hr.save();
+      await sendHRApprovalEmail(hr.email, hr.username, token);
     } else {
-      await transporter.sendMail({
-        from: `"ELMS Support" <${EMAIL_USER}>`,
-        to: hr.email,
-        subject: "HR Registration Rejected",
-        text: `Hi ${hr.username},\n\nWe regret to inform you that your HR registration was rejected.\n\n- ELMS Team`,
-      });
-
-      await HR.findByIdAndDelete(id); // ✅ Delete rejected HR from DB
+      await sendHRRejectionEmail(hr.email, hr.username);
+      await HR.findByIdAndDelete(id);
     }
 
     res.json({
-      message: `HR ${approve ? "approved and password setup link sent" : "rejected and notified"}`,
+      message: `HR ${approve ? "approved and password setup link sent" : "rejected and notified"}`
     });
   } catch (err) {
     console.error("Update HR status error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to update HR status" });
   }
 };
 
@@ -185,13 +212,20 @@ const addEmployee = async (req, res) => {
   }
 
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
+
     const existing = await Employee.findOne({ email });
     if (existing) {
       return res.status(409).json({ message: "Employee already exists with this email" });
     }
 
-    const token = crypto.randomBytes(32).toString("hex");
-    const expiry = Date.now() + 15 * 60 * 1000; // 15 mins
+    const { token, expiry } = generateResetToken();
 
     const newEmp = new Employee({
       username,
@@ -205,84 +239,68 @@ const addEmployee = async (req, res) => {
     });
 
     await newEmp.save();
-
-    const resetUrl = `${FRONTEND_URL}/employee/reset-password/${token}`;
-
-    await transporter.sendMail({
-      from: `"ELMS Admin" <${EMAIL_USER}>`,
-      to: email,
-      subject: "You've been added to ELMS!",
-      text: `Hi ${username},\n\nYou've been added to ELMS. Click the link below to set your password and login:\n${resetUrl}\n\nThis link expires in 15 minutes.\n\n- ELMS Team`
-    });
+    await sendEmployeeWelcomeEmail(email, username, token);
 
     res.status(201).json({ message: "Employee added and email sent" });
   } catch (err) {
     console.error("Add Employee Error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to add employee" });
   }
 };
 
+// ✅ Handle Leave Decision
 const handleLeave = async (req, res) => {
   const { leaveId } = req.params;
   const { action, reason } = req.body;
 
-  if (!["Approved", "Rejected"].includes(action)) {
-    return res.status(400).json({ message: "Invalid action" });
+  if (![LEAVE_STATUS.APPROVED, LEAVE_STATUS.REJECTED].includes(action)) {
+    return res.status(400).json({ message: "Invalid action. Must be 'Approved' or 'Rejected'" });
   }
 
   try {
-    const leave = await Leave.findById(leaveId).populate("employee");
-    if (!leave) return res.status(404).json({ message: "Leave not found" });
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
 
-    // ✅ Set status
+    const leave = await Leave.findById(leaveId).populate("employee");
+    if (!leave) {
+      return res.status(404).json({ message: "Leave not found" });
+    }
+
     leave.status = action;
 
-    // ✅ Add reviewedBy and reviewedAt
     if (req.session?.admin?.username) {
       leave.reviewedBy = {
-  username: req.session.admin.username,
-  role: "Admin"
-};
+        username: req.session.admin.username,
+        role: "Admin"
+      };
     } else {
-      leave.reviewedBy = "Admin"; // fallback
+      leave.reviewedBy = "Admin";
     }
+
     leave.reviewedAt = new Date();
 
-    // ✅ Optional: add rejection comment
-    if (action === "Rejected" && reason) {
+    if (action === LEAVE_STATUS.REJECTED && reason) {
       leave.comment = reason;
     }
 
     await leave.save();
-
-    let emailText = `Hi ${leave.employee.username},\n\nYour leave request from ${leave.startDate.toDateString()} to ${leave.endDate.toDateString()} has been ${action.toLowerCase()}.`;
-
-    if (action === "Rejected" && reason) {
-      emailText += `\n\nRejection Reason: ${reason}`;
-    }
-
-    emailText += `\n\nReviewed By: ${leave.reviewedBy}`;
-    emailText += `\nReviewed At: ${leave.reviewedAt.toLocaleString()}`;
-    emailText += `\n\nRegards,\nELMS Team`;
-
-    await transporter.sendMail({
-      from: `"ELMS" <${process.env.EMAIL_USER}>`,
-      to: leave.employee.email,
-      subject: `Leave Request ${action}`,
-      text: emailText,
-    });
+    await sendLeaveDecisionEmail(leave, action, reason);
 
     res.json({ message: `Leave ${action.toLowerCase()} and email sent` });
   } catch (err) {
     console.error("Leave Decision Error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to process leave request" });
   }
 };
-
 
 // ✅ Get all leave requests
 const getAllLeaveRequests = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const leaves = await Leave.find().populate("employee", "username email employeeId");
     res.json(leaves);
   } catch (err) {
@@ -291,12 +309,18 @@ const getAllLeaveRequests = async (req, res) => {
   }
 };
 
+// ✅ Get Admin Profile
 const getAdminProfile = async (req, res) => {
   try {
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const admin = await Admin.findById(req.session.admin._id).select("-password");
     if (!admin) {
       return res.status(404).json({ message: "Admin not found" });
     }
+
     res.json(admin);
   } catch (err) {
     console.error("Get admin profile error:", err);
@@ -304,67 +328,144 @@ const getAdminProfile = async (req, res) => {
   }
 };
 
-
+// ✅ Update Admin Profile
 const updateAdminProfile = async (req, res) => {
   try {
-    const { username, phone } = req.body;
-    await Admin.findByIdAndUpdate(req.session.admin._id, { username, phone });
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
+    const { username, phone, email } = req.body;
+
+    if (!username && !phone && !email) {
+      return res.status(400).json({ message: "At least one field is required to update" });
+    }
+
+    const updateData = {};
+    if (username) updateData.username = username;
+    if (phone) updateData.phone = phone;
+
+    // Check email uniqueness if updating email
+    if (email) {
+      if (!isValidEmail(email)) {
+        return res.status(400).json({ message: "Invalid email format" });
+      }
+
+      const existingAdmin = await Admin.findOne({
+        email,
+        _id: { $ne: req.session.admin._id }
+      });
+
+      if (existingAdmin) {
+        return res.status(409).json({ message: "Email already in use" });
+      }
+
+      updateData.email = email;
+    }
+
+    await Admin.findByIdAndUpdate(req.session.admin._id, updateData);
     res.json({ message: "Profile updated successfully" });
-  } catch {
+  } catch (err) {
+    console.error("Update profile error:", err);
     res.status(500).json({ message: "Failed to update profile" });
   }
 };
-// ✅ Change password (must be logged in)
+
+// ✅ Change Admin Password
 const changeAdminPassword = async (req, res) => {
-  const adminId = req.session.admin?._id;
   const { currentPassword, newPassword } = req.body;
 
   try {
-    const admin = await Admin.findById(adminId);
-    if (!admin) return res.status(404).json({ message: "Admin not found" });
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: "Both current and new passwords are required" });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: "New password must be at least 6 characters" });
+    }
+
+    const admin = await Admin.findById(req.session.admin._id);
+    if (!admin) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
 
     const isMatch = await bcrypt.compare(currentPassword, admin.password);
-    if (!isMatch)
+    if (!isMatch) {
       return res.status(400).json({ message: "Current password is incorrect" });
+    }
 
-    admin.password = await bcrypt.hash(newPassword, 10);
+    admin.password = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
     await admin.save();
 
     res.json({ message: "Password changed successfully" });
   } catch (err) {
     console.error("Password change error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to change password" });
   }
 };
-// ✅ Controller function to get all HRs
+
+// ✅ Get All HRs
 const getAllHRs = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const hrs = await HR.find();
     res.status(200).json(hrs);
-  } catch (error) {
-    console.error("Error fetching HRs:", error);
-    res.status(500).json({ message: "Server error" });
+  } catch (err) {
+    console.error("Error fetching HRs:", err);
+    res.status(500).json({ message: "Failed to fetch HRs" });
   }
 };
 
-
-
-// DELETE HR
+// ✅ Delete HR
 const deleteHR = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const hr = await HR.findByIdAndDelete(req.params.id);
-    if (!hr) return res.status(404).json({ message: "HR not found" });
+    if (!hr) {
+      return res.status(404).json({ message: "HR not found" });
+    }
+
     res.json({ message: "HR deleted successfully" });
   } catch (err) {
     console.error("Delete HR error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to delete HR" });
   }
 };
 
-// UPDATE HR
+// ✅ Update HR Details
 const updateHRDetails = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const { username, email, phone, department } = req.body;
+
+    // Check email uniqueness if updating
+    if (email) {
+      if (!isValidEmail(email)) {
+        return res.status(400).json({ message: "Invalid email format" });
+      }
+
+      const existingHR = await HR.findOne({
+        email,
+        _id: { $ne: req.params.id }
+      });
+
+      if (existingHR) {
+        return res.status(409).json({ message: "Email already in use by another HR" });
+      }
+    }
 
     const hr = await HR.findByIdAndUpdate(
       req.params.id,
@@ -372,86 +473,143 @@ const updateHRDetails = async (req, res) => {
       { new: true }
     );
 
-    if (!hr) return res.status(404).json({ message: "HR not found" });
+    if (!hr) {
+      return res.status(404).json({ message: "HR not found" });
+    }
 
     res.json({ message: "HR updated successfully", hr });
   } catch (err) {
     console.error("Update HR error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to update HR" });
   }
 };
 
+// ✅ Get Single HR
 const getSingleHR = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const hr = await HR.findById(req.params.id);
-    if (!hr) return res.status(404).json({ message: "HR not found" });
+    if (!hr) {
+      return res.status(404).json({ message: "HR not found" });
+    }
+
     res.json(hr);
   } catch (err) {
     console.error("Fetch HR error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to fetch HR" });
   }
 };
 
-// GET all employees
+// ✅ Get All Employees
 const getAllEmployees = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const employees = await Employee.find();
     res.json(employees);
   } catch (err) {
     console.error("Error fetching employees:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to fetch employees" });
   }
 };
 
-// GET employee by ID
+// ✅ Get Employee by ID
 const getEmployeeById = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const employee = await Employee.findById(req.params.id);
-    if (!employee) return res.status(404).json({ message: "Employee not found" });
+    if (!employee) {
+      return res.status(404).json({ message: "Employee not found" });
+    }
+
     res.json(employee);
   } catch (err) {
     console.error("Error fetching employee by ID:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to fetch employee" });
   }
 };
 
-// UPDATE employee
+// ✅ Update Employee
 const updateEmployee = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const { username, email, phone, department, gender } = req.body;
+
+    // Check email uniqueness if updating
+    if (email) {
+      if (!isValidEmail(email)) {
+        return res.status(400).json({ message: "Invalid email format" });
+      }
+
+      const existingEmployee = await Employee.findOne({
+        email,
+        _id: { $ne: req.params.id }
+      });
+
+      if (existingEmployee) {
+        return res.status(409).json({ message: "Email already in use by another employee" });
+      }
+    }
+
     const updated = await Employee.findByIdAndUpdate(
       req.params.id,
       { username, email, phone, department, gender },
       { new: true }
     );
-    if (!updated) return res.status(404).json({ message: "Employee not found" });
+
+    if (!updated) {
+      return res.status(404).json({ message: "Employee not found" });
+    }
+
     res.json({ message: "Employee updated successfully", employee: updated });
   } catch (err) {
     console.error("Error updating employee:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to update employee" });
   }
 };
 
-// DELETE employee
+// ✅ Delete Employee
 const deleteEmployee = async (req, res) => {
   try {
+    if (!req.session?.admin) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const deleted = await Employee.findByIdAndDelete(req.params.id);
-    if (!deleted) return res.status(404).json({ message: "Employee not found" });
+    if (!deleted) {
+      return res.status(404).json({ message: "Employee not found" });
+    }
+
     res.json({ message: "Employee deleted successfully" });
   } catch (err) {
     console.error("Error deleting employee:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to delete employee" });
   }
 };
 
+// ✅ Upload Admin Profile Picture
 const uploadAdminProfilePicture = async (req, res) => {
   try {
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     if (!req.file) {
       return res.status(400).json({ message: "No file uploaded" });
     }
 
-    const admin = await Admin.findById(req.session.admin?._id);
-
+    const admin = await Admin.findById(req.session.admin._id);
     if (!admin) {
       return res.status(404).json({ message: "Admin not found" });
     }
@@ -461,18 +619,25 @@ const uploadAdminProfilePicture = async (req, res) => {
 
     res.status(200).json({
       message: "Profile picture uploaded successfully",
-      image: admin.profileImage,
+      image: admin.profileImage
     });
-  } catch (error) {
-    console.error("Upload error:", error);
-    res.status(500).json({ message: "Internal server error" });
+  } catch (err) {
+    console.error("Upload error:", err);
+    res.status(500).json({ message: "Failed to upload profile picture" });
   }
 };
 
+// ✅ Remove Admin Profile Picture
 const removeAdminProfilePicture = async (req, res) => {
   try {
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
     const admin = await Admin.findById(req.session.admin._id);
-    if (!admin) return res.status(404).json({ message: "Admin not found" });
+    if (!admin) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
 
     admin.profileImage = undefined;
     await admin.save();
@@ -480,11 +645,9 @@ const removeAdminProfilePicture = async (req, res) => {
     res.json({ message: "Profile picture removed" });
   } catch (err) {
     console.error("Remove profile picture error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Failed to remove profile picture" });
   }
 };
-
-
 
 module.exports = {
   createAdmin,
@@ -508,5 +671,5 @@ module.exports = {
   updateEmployee,
   deleteEmployee,
   uploadAdminProfilePicture,
-  removeAdminProfilePicture,
+  removeAdminProfilePicture
 };

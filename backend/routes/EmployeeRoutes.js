@@ -26,9 +26,9 @@ router.post("/reset-password/:token", resetPasswordEmployee);
 router.post("/apply-leave", authEmployee, applyLeave);
 router.get("/me", authEmployee, getLoggedInEmployee);
 
-router.get("/my-profile", getMyProfile);
-router.put("/my-profile", updateMyProfile);
-router.get("/my-leaves", getMyLeaves);
+router.get("/my-profile", authEmployee, getMyProfile);
+router.put("/my-profile", authEmployee, updateMyProfile);
+router.get("/my-leaves", authEmployee, getMyLeaves);
 router.post("/logout", (req, res) => {
   req.session.destroy(err => {
     if (err) {

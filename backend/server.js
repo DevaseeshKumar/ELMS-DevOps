@@ -26,17 +26,13 @@ app.use(
     },
   })
 );
-app.use("/uploads", express.static("uploads"));
 const path = require("path");
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // ✅ Connect MongoDB
-mongoose.connect(process.env.mongodburl, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-})
-.then(() => console.log("✅ Connected to MongoDB"))
-.catch((err) => console.error("❌ MongoDB connection error:", err.message));
+mongoose.connect(process.env.mongodburl)
+  .then(() => console.log("✅ Connected to MongoDB"))
+  .catch((err) => console.error("❌ MongoDB connection error:", err.message));
 
 // ✅ Routes
 const adminRoutes = require('./routes/AdminRoutes');
