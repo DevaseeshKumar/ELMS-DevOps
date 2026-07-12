@@ -1,3 +1,301 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #f3f4f6;
+}
+
+/* Dark mode body background */
+.dark body,
+html.dark body {
+  background-color: #083344;
+}
+
+/* Global Dark Mode Support for common classes */
+.dark .bg-white {
+  background-color: #0b2e3c !important;
+  color: #f1f5f9 !important;
+}
+.dark .bg-gray-50,
+.dark .bg-slate-50,
+.dark .bg-gray-100 {
+  background-color: #083344 !important;
+  color: #f1f5f9 !important;
+}
+.dark .from-white {
+  --tw-gradient-from: #0b2e3c !important;
+}
+.dark .via-cyan-50 {
+  --tw-gradient-stops: var(--tw-gradient-from), #083344 !important;
+}
+.dark .to-cyan-100 {
+  --tw-gradient-to: #061d28 !important;
+}
+.dark h1,
+.dark h2,
+.dark h3,
+.dark h4,
+.dark h5,
+.dark h6 {
+  color: #f8fafc !important;
+}
+.dark .text-gray-800,
+.dark .text-slate-800,
+.dark .text-gray-900,
+.dark .text-slate-900,
+.dark .text-gray-700,
+.dark .text-slate-700,
+.dark .text-cyan-800,
+.dark .text-indigo-700,
+.dark .text-indigo-600,
+.dark .text-purple-600,
+.dark .text-blue-600,
+.dark .text-cyan-700,
+.dark .text-indigo-800 {
+  color: #f1f5f9 !important;
+}
+.dark .text-green-700,
+.dark .text-green-800 {
+  color: #86efac !important;
+}
+.dark .text-yellow-700,
+.dark .text-yellow-800 {
+  color: #fef08a !important;
+}
+.dark .text-red-700,
+.dark .text-red-800 {
+  color: #fecaca !important;
+}
+.dark .text-gray-600,
+.dark .text-slate-600,
+.dark .text-gray-500,
+.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+.dark .border,
+.dark .border-gray-200,
+.dark .border-slate-200,
+.dark .border-gray-300,
+.dark .border-slate-300 {
+  border-color: #154e66 !important;
+}
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: #0d384a !important;
+  color: #f8fafc !important;
+  border-color: #154e66 !important;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b !important;
+}
+.dark table,
+.dark thead,
+.dark tbody,
+.dark tr,
+.dark th,
+.dark td {
+  border-color: #154e66 !important;
+  color: #f1f5f9 !important;
+}
+.dark thead tr,
+.dark tr.bg-gray-200,
+.dark tr.bg-slate-200 {
+  background-color: #0a2530 !important;
+}
+.dark tr:hover {
+  background-color: #0d3c4e !important;
+}
+.dark .bg-blue-100 {
+  background-color: #1e3a8a66 !important;
+  color: #bfdbfe !important;
+}
+.dark .bg-yellow-100 {
+  background-color: #78350f66 !important;
+  color: #fef08a !important;
+}
+.dark .bg-red-100 {
+  background-color: #7f1d1d66 !important;
+  color: #fecaca !important;
+}
+.dark .bg-green-100 {
+  background-color: #064e3b66 !important;
+  color: #bbf7d0 !important;
+}
+.dark .bg-purple-100 {
+  background-color: #581c8766 !important;
+  color: #e9d5ff !important;
+}
+.dark .bg-orange-100 {
+  background-color: #7c2d1266 !important;
+  color: #fed7aa !important;
+}
+
+/* Sidebar expanded — full width offset */
+body.sidebar-expanded > #root {
+  margin-left: 18rem;
+  width: calc(100% - 18rem);
+  transition: margin-left 0.3s ease, width 0.3s ease;
+}
+
+/* Sidebar collapsed — icon-only mini sidebar offset */
+body.sidebar-collapsed > #root {
+  margin-left: 4.5rem;
+  width: calc(100% - 4.5rem);
+  transition: margin-left 0.3s ease, width 0.3s ease;
+}
+
+/* Smooth default transition */
+body > #root {
+  transition: margin-left 0.3s ease, width 0.3s ease;
+}
+
+/* On mobile, never offset content — sidebar overlays */
+@media (max-width: 1023px) {
+  body.sidebar-expanded > #root,
+  body.sidebar-collapsed > #root {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* Global button overrides */
+button.bg-blue-600,
+button.bg-indigo-600,
+button.bg-green-600,
+button.bg-blue-500,
+button.bg-indigo-500,
+button.bg-green-500,
+button.bg-cyan-600,
+input[type="submit"] {
+  background-color: #0891b2 !important; /* cyan-600 */
+  color: #ffffff !important;
+}
+button.bg-blue-600:hover,
+button.bg-indigo-600:hover,
+button.bg-green-600:hover,
+button.bg-blue-500:hover,
+button.bg-indigo-500:hover,
+button.bg-green-500:hover,
+button.bg-cyan-600:hover,
+input[type="submit"]:hover {
+  background-color: #0e7490 !important; /* cyan-700 */
+}
+
+/* Delete buttons must be red */
+button.bg-red-600,
+button.bg-red-500,
+button.bg-rose-600,
+button.bg-rose-500,
+button.bg-red-800 {
+  background-color: #dc2626 !important; /* red-600 */
+  color: #ffffff !important;
+}
+button.bg-red-600:hover,
+button.bg-red-500:hover,
+button.bg-rose-600:hover,
+button.bg-rose-500:hover,
+button.bg-red-800:hover {
+  background-color: #b91c1c !important; /* red-700 */
+}
+
+/* Update buttons must be yellow */
+button.bg-yellow-500,
+button.bg-yellow-600,
+button.bg-amber-500,
+button.bg-amber-600 {
+  background-color: #eab308 !important; /* yellow-500 */
+  color: #0f172a !important; /* dark text for contrast */
+}
+button.bg-yellow-500:hover,
+button.bg-yellow-600:hover,
+button.bg-amber-500:hover,
+button.bg-amber-600:hover {
+  background-color: #ca8a04 !important; /* yellow-600 */
+  color: #0f172a !important;
+}
+
+/* Card gradients compatibility in dark mode */
+.dark .from-cyan-200 {
+  --tw-gradient-from: #0a3545 !important;
+}
+.dark .to-cyan-50 {
+  --tw-gradient-stops: var(--tw-gradient-from), #083344 !important;
+}
+.dark .from-purple-200 {
+  --tw-gradient-from: #3b0764 !important;
+}
+.dark .to-purple-50 {
+  --tw-gradient-stops: var(--tw-gradient-from), #083344 !important;
+}
+.dark .from-orange-200 {
+  --tw-gradient-from: #7c2d12 !important;
+}
+.dark .to-orange-50 {
+  --tw-gradient-stops: var(--tw-gradient-from), #083344 !important;
+}
+.dark .from-gray-200 {
+  --tw-gradient-from: #1e293b !important;
+}
+.dark .to-white {
+  --tw-gradient-stops: var(--tw-gradient-from), #083344 !important;
+}
+.dark .bg-gray-200 {
+  background-color: #154e66 !important;
+}
+
+/* Recharts text styling in dark mode */
+.dark .recharts-cartesian-axis-tick-value,
+.dark .recharts-legend-item-text,
+.dark .recharts-label {
+  fill: #cbd5e1 !important;
+  color: #cbd5e1 !important;
+}
+.dark .recharts-tooltip-wrapper,
+.dark .recharts-default-tooltip {
+  background-color: #0b2e3c !important;
+  border-color: #154e66 !important;
+  color: #f1f5f9 !important;
+}
+
+/* React Calendar styling in dark mode */
+.dark .react-calendar {
+  background-color: #0b2e3c !important;
+  border-color: #154e66 !important;
+  color: #f1f5f9 !important;
+}
+.dark .react-calendar__tile {
+  color: #f1f5f9 !important;
+}
+.dark .react-calendar__tile:hover,
+.dark .react-calendar__tile:focus {
+  background-color: #0d3c4e !important;
+}
+.dark .react-calendar__month-view__days__day--neighboringMonth {
+  color: #64748b !important;
+}
+.dark .react-calendar__navigation button {
+  color: #f1f5f9 !important;
+}
+.dark .react-calendar__navigation button:hover,
+.dark .react-calendar__navigation button:focus {
+  background-color: #0d3c4e !important;
+}
+.dark .react-calendar__month-view__weekdays__weekday {
+  color: #cbd5e1 !important;
+}
+.dark .react-calendar__tile--now {
+  background-color: #154e66 !important;
+}
+.dark .react-calendar__tile--active {
+  background-color: #0891b2 !important;
+  color: white !important;
+}
+.dark .react-calendar__tile--active:enabled:hover,
+.dark .react-calendar__tile--active:enabled:focus {
+  background-color: #0e7490 !important;
+}

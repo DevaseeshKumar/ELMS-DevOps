@@ -33,13 +33,13 @@ const HRProfile = () => {
         autoClose: 3000,
         theme: "colored",
       });
-      setTimeout(() => navigate("/hr/login"), 3000);
+      setTimeout(() => navigate("/login"), 3000);
     }
   }, [hr, loading, navigate]);
 
   const fetchProfile = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/hr/profile", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/profile", {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Profile fetch failed");
@@ -58,7 +58,7 @@ const HRProfile = () => {
 
   const handleUpdate = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/hr/profile", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -79,7 +79,7 @@ const HRProfile = () => {
     }
 
     try {
-      const res = await fetch("http://localhost:8000/api/hr/profile", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -108,7 +108,7 @@ const HRProfile = () => {
     formData.append("profileImage", file);
 
     try {
-      const res = await fetch("http://localhost:8000/api/hr/upload-profile-picture", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/upload-profile-picture", {
         method: "POST",
         credentials: "include",
         body: formData,
@@ -130,7 +130,7 @@ const HRProfile = () => {
 
   const handleRemoveProfilePicture = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/hr/remove-profile-picture", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/remove-profile-picture", {
         method: "DELETE",
         credentials: "include",
       });
@@ -160,7 +160,7 @@ const HRProfile = () => {
           username={profile.username}
           imageUrl={
             profile.profileImage
-              ? `http://localhost:8000${profile.profileImage}?t=${Date.now()}`
+              ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${profile.profileImage}?t=${Date.now()}`
               : ""
           }
           size={100}
@@ -175,12 +175,12 @@ const HRProfile = () => {
         />
 
         <div className="flex gap-3 mt-4">
-         <button
-  onClick={() => fileInputRef.current.click()}
-  className="px-4 py-2 bg-purple-700 text-white rounded hover:bg-purple-800 transition duration-200"
->
-  Upload Profile Picture
-</button>
+          <button
+            onClick={() => fileInputRef.current.click()}
+            className="px-4 py-2 bg-cyan-600 text-white rounded hover:bg-cyan-700 transition duration-200 font-semibold shadow-md"
+          >
+            Upload Profile Picture
+          </button>
 
           {profile.profileImage && (
             <button
@@ -227,11 +227,11 @@ const HRProfile = () => {
             className="w-full p-2 border rounded"
           />
           <button
-  onClick={handleUpdate}
-  className="bg-purple-700 text-white px-4 py-2 rounded hover:bg-purple-800 transition duration-200 w-full"
->
-  Update Profile
-</button>
+            onClick={handleUpdate}
+            className="bg-cyan-600 text-white px-4 py-2 rounded hover:bg-cyan-700 transition duration-200 w-full font-semibold shadow-md"
+          >
+            Update Profile
+          </button>
         </div>
 
         {/* Change Password Section */}
@@ -259,11 +259,11 @@ const HRProfile = () => {
             className="w-full p-2 border rounded"
           />
           <button
-  onClick={handlePasswordChange}
-  className="bg-purple-700 text-white px-4 py-2 rounded hover:bg-purple-800 transition duration-200 w-full"
->
-  Change Password
-</button>
+            onClick={handlePasswordChange}
+            className="bg-cyan-600 text-white px-4 py-2 rounded hover:bg-cyan-700 transition duration-200 w-full font-semibold shadow-md"
+          >
+            Change Password
+          </button>
         </div>
       </div>
       <Footer />

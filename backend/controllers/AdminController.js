@@ -14,6 +14,7 @@ const {
   sendLeaveDecisionEmail
 } = require("../utils/emailService");
 const { isValidEmail } = require("../middleware/validation");
+const { recordAuditLog } = require("../utils/auditLogger");
 
 // ✅ Create Admin
 const createAdmin = async (req, res) => {
@@ -69,12 +70,40 @@ const loginAdmin = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    // Save in session
-    req.session.admin = {
-      _id: admin._id,
-      username: admin.username,
-      email: admin.email
+    // Generate JWT token
+    const jwt = require("jsonwebtoken");
+    const token = jwt.sign(
+      { _id: admin._id, username: admin.username, email: admin.email, role: "admin" },
+      process.env.JWT_SECRET || "elms-jwt-secret-key-12345",
+      { expiresIn: "15m" }
+    );
+
+    // Temporarily set req.session for the audit log recorder to pick it up
+    req.session = {
+      admin: {
+        _id: admin._id,
+        username: admin.username,
+        email: admin.email
+      }
     };
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      maxAge: 15 * 60 * 1000, // 15 minutes
+      sameSite: "lax",
+      secure: false, // Set to true in production if running HTTPS
+    });
+
+    await recordAuditLog(req, {
+      eventType: "auth.login",
+      action: "Admin login",
+      outcome: "success",
+      statusCode: 200,
+      details: {
+        loginTarget: "admin"
+      }
+    });
+    req.auditEventHandled = true;
 
     res.json({ message: "Login successful" });
   } catch (err) {
@@ -649,6 +678,124 @@ const removeAdminProfilePicture = async (req, res) => {
   }
 };
 
+// ✅ Get audit logs for admin
+const getAuditLogs = async (req, res) => {
+  try {
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
+    const AuditLog = require("../models/AuditLog");
+    const pageValue = Number(req.query.page);
+    const limitValue = Number(req.query.limit);
+    const page = Math.max(Number.isFinite(pageValue) && pageValue > 0 ? Math.floor(pageValue) : 1, 1);
+    const limit = Math.min(Math.max(Number.isFinite(limitValue) && limitValue > 0 ? Math.floor(limitValue) : 50, 1), 200);
+    const skip = (page - 1) * limit;
+
+    const filter = {};
+    if (req.query.actorRole) filter.actorRole = req.query.actorRole;
+    if (req.query.eventType) filter.eventType = req.query.eventType;
+    if (req.query.outcome) filter.outcome = req.query.outcome;
+    if (req.query.search) {
+      filter.$or = [
+        { action: { $regex: req.query.search, $options: "i" } },
+        { actorName: { $regex: req.query.search, $options: "i" } },
+        { actorEmail: { $regex: req.query.search, $options: "i" } },
+        { path: { $regex: req.query.search, $options: "i" } }
+      ];
+    }
+
+    const [logs, total, roleTotals] = await Promise.all([
+      AuditLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      AuditLog.countDocuments(filter),
+      AuditLog.aggregate([
+        { $match: filter },
+        { $group: { _id: "$actorRole", count: { $sum: 1 } } }
+      ])
+    ]);
+
+    const counts = {
+      Admin: 0,
+      HR: 0,
+      Employee: 0,
+      Guest: 0
+    };
+
+    roleTotals.forEach((item) => {
+      if (item._id && item._id in counts) {
+        counts[item._id] = item.count;
+      }
+    });
+
+    res.json({
+      logs,
+      page,
+      limit,
+      total,
+      counts,
+      totalPages: Math.max(Math.ceil(total / limit), 1)
+    });
+  } catch (err) {
+    console.error("Fetch audit logs error:", err);
+    res.status(500).json({ message: "Failed to fetch audit logs" });
+  }
+};
+
+// ✅ Delete audit logs by date/time range
+const deleteAuditLogs = async (req, res) => {
+  try {
+    if (!req.session?.admin?._id) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+
+    const AuditLog = require("../models/AuditLog");
+    const { from, to } = req.body;
+
+    if (!from || !to) {
+      return res.status(400).json({ message: "Both from and to date/time values are required" });
+    }
+
+    const fromDate = new Date(from);
+    const toDate = new Date(to);
+
+    if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) {
+      return res.status(400).json({ message: "Invalid date/time range" });
+    }
+
+    if (toDate < fromDate) {
+      return res.status(400).json({ message: "End date/time must be on or after start date/time" });
+    }
+
+    const result = await AuditLog.deleteMany({
+      createdAt: {
+        $gte: fromDate,
+        $lte: toDate
+      }
+    });
+
+    await recordAuditLog(req, {
+      eventType: "audit.delete",
+      action: `Deleted audit logs from ${fromDate.toISOString()} to ${toDate.toISOString()}`,
+      outcome: "success",
+      statusCode: 200,
+      details: {
+        from: fromDate.toISOString(),
+        to: toDate.toISOString(),
+        deletedCount: result.deletedCount
+      }
+    });
+    req.auditEventHandled = true;
+
+    res.json({
+      message: "Audit logs deleted successfully",
+      deletedCount: result.deletedCount
+    });
+  } catch (err) {
+    console.error("Delete audit logs error:", err);
+    res.status(500).json({ message: "Failed to delete audit logs" });
+  }
+};
+
 module.exports = {
   createAdmin,
   loginAdmin,
@@ -671,5 +818,7 @@ module.exports = {
   updateEmployee,
   deleteEmployee,
   uploadAdminProfilePicture,
-  removeAdminProfilePicture
+  removeAdminProfilePicture,
+  getAuditLogs,
+  deleteAuditLogs
 };

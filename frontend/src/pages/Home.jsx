@@ -12,34 +12,34 @@ const Home = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-br from-pink-100 to-white">
+    <div className="flex flex-col min-h-screen bg-gradient-to-br from-slate-100 to-white dark:from-cyan-950 dark:to-cyan-900 transition-colors duration-300">
       <MainNavbar />
 
       <main className="flex-grow flex flex-col-reverse md:flex-row items-center justify-between px-6 md:px-16 py-12">
         {/* Left content */}
         <div className="md:w-1/2 text-center md:text-left">
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-800 leading-tight mb-4">
-            Simplify Your <span className="text-blue-600">Leave</span> Workflow!
+          <h1 className="text-4xl md:text-5xl font-extrabold text-slate-800 dark:text-white leading-tight mb-4">
+            Simplify Your <span className="text-cyan-600 dark:text-cyan-400">Leave</span> Workflow!
           </h1>
-          <p className="text-gray-600 text-lg mb-6">
-            Leavo helps your organization efficiently manage leave requests, approvals, and tracking — all in one place.
+          <p className="text-slate-600 dark:text-cyan-100 text-lg mb-6">
+            Leavo helps your organization efficiently manage leave requests, approvals, and tracking - all in one place.
           </p>
           <button
             onClick={handleExplore}
-            className="bg-red-500 hover:bg-red-600 transition text-white px-6 py-3 rounded-full font-semibold shadow-lg"
+            className="bg-cyan-700 hover:bg-cyan-800 dark:bg-cyan-600 dark:hover:bg-cyan-500 transition text-white px-6 py-3 rounded-full font-semibold shadow-lg hover:scale-105 duration-200"
           >
-            Explore Now →
+            Explore Now
           </button>
         </div>
 
         {/* Right image */}
         <div className="md:w-1/2 flex justify-center mb-10 md:mb-0">
-  <img
-    src={heroImage}
-    alt="Hero ELMS"
-    className="w-64 md:w-80 drop-shadow-xl rounded-lg"
-  />
-</div>
+          <img
+            src={heroImage}
+            alt="Hero ELMS"
+            className="w-64 md:w-80 drop-shadow-xl rounded-lg"
+          />
+        </div>
       </main>
 
       <Footer />

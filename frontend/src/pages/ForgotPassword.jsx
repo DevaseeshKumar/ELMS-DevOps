@@ -5,20 +5,47 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 
-const AdminForgotPassword = () => {
+const ForgotPassword = () => {
   const [email, setEmail] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      const res = await axios.post("http://localhost:8000/api/admin/forgot-password", { email });
-      toast.success(res.data.message || "Reset link sent! Check your email.", {
+    setIsLoading(true);
+    
+    // Define the list of forgot password endpoints to check sequentially
+    const endpoints = [
+      "/api/admin/forgot-password",
+      "/api/hr/forgot-password",
+      "/api/employee/forgot-password"
+    ];
+
+    let success = false;
+    let message = "";
+
+    for (const endpoint of endpoints) {
+      try {
+        const url = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${endpoint}`;
+        const res = await axios.post(url, { email });
+        success = true;
+        message = res.data.message || "Reset link sent! Check your email.";
+        break; // Stop at first successful request
+      } catch (err) {
+        // Keep checking other endpoints if it's user not found
+        message = err.response?.data?.message || "Error sending reset email";
+      }
+    }
+
+    setIsLoading(false);
+
+    if (success) {
+      toast.success(message, {
         position: "top-right",
         autoClose: 3000,
         theme: "colored",
       });
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Error sending reset email", {
+    } else {
+      toast.error(message || "Email not registered in the system", {
         position: "top-right",
         autoClose: 3000,
         theme: "colored",
@@ -30,32 +57,40 @@ const AdminForgotPassword = () => {
     <>
       <MainNavbar />
       <ToastContainer />
-      <div className="min-h-screen bg-indigo-50 px-4 py-12 flex justify-center">
-        <div className="max-w-md w-full bg-white p-6 rounded-xl shadow text-center">
-          <h2 className="text-2xl font-bold mb-4 text-indigo-700">Forgot Password</h2>
-          <p className="text-sm text-gray-600 mb-4">
-            Enter your admin email to receive a reset link
-          </p>
-          <form onSubmit={handleSubmit}>
-            <input
-              type="email"
-              placeholder="Enter your email"
-              className="w-full border border-gray-300 p-2 rounded mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <button
-              type="submit"
-              className="w-full bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition"
-            >
-              Send Reset Link
-            </button>
-          </form>
-          <div className="mt-4 text-sm text-gray-600">
-            <a href="/admin/login" className="text-indigo-600 hover:underline">
-              Back to Login
-            </a>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 px-4 py-12 flex flex-col justify-between">
+        <div className="flex-grow flex items-center justify-center">
+          <div className="max-w-md w-full bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 text-center">
+            <h2 className="text-2xl font-bold mb-4 text-cyan-700 dark:text-cyan-400">Forgot Password</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+              Enter your email to receive a password reset link
+            </p>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <input
+                type="email"
+                placeholder="Enter your email"
+                className="w-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+              />
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full bg-cyan-700 hover:bg-cyan-800 text-white p-3 rounded-xl font-semibold transition shadow-md flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></span>
+                ) : (
+                  "Send Reset Link"
+                )}
+              </button>
+            </form>
+            <div className="mt-6 text-sm text-slate-500 dark:text-slate-400">
+              <a href="/login" className="text-cyan-600 dark:text-cyan-400 hover:underline">
+                Back to Login
+              </a>
+            </div>
           </div>
         </div>
         <Footer />
@@ -64,4 +99,4 @@ const AdminForgotPassword = () => {
   );
 };
 
-export default AdminForgotPassword;
+export default ForgotPassword;

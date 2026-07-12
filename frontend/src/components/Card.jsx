@@ -1,5 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
+import { FaEnvelope, FaComments, FaBug } from 'react-icons/fa';
 
 const Card = () => {
   return (
@@ -14,17 +15,17 @@ const Card = () => {
 
         {/* Email */}
         <a href="/email-support" className="box box1" title="Email Support">
-          <span className="icon">✉️</span>
+          <span className="icon"><FaEnvelope className="text-white hover:text-cyan-200 transition-colors" /></span>
         </a>
 
         {/* Contact Us */}
         <a href="/support" className="box box2" title="Contact Us">
-          <span className="icon">💬</span>
+          <span className="icon"><FaComments className="text-white hover:text-cyan-200 transition-colors" /></span>
         </a>
 
         {/* Report Bug */}
         <a href="/report-bug" className="box box3" title="Report a Bug">
-          <span className="icon">🕷</span>
+          <span className="icon"><FaBug className="text-white hover:text-cyan-200 transition-colors" /></span>
         </a>
 
         <div className="box box4" />

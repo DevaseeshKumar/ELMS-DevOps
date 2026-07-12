@@ -25,10 +25,13 @@ const {
   deleteEmployee,
   uploadAdminProfilePicture,
   removeAdminProfilePicture,
+  getAuditLogs,
+  deleteAuditLogs,
 
 } = require("../controllers/AdminController");
 
 const checkAdminSession = require("../middleware/checkAdminSession");
+const { recordAuditLog } = require("../utils/auditLogger");
 // Admin routes
 router.post("/create", createAdmin);
 router.post("/login", loginAdmin);
@@ -36,20 +39,27 @@ router.post("/forgot-password", forgotPassword);
 router.post("/reset-password/:token", resetPassword);
 router.get("/my-profile", checkAdminSession, getAdminProfile);
 router.put("/my-profile", checkAdminSession, updateAdminProfile);
-router.post("/logout", (req, res) => {
-  req.session.destroy((err) => {
-    if (err) {
-      console.error("Logout error:", err);
-      return res.status(500).json({ message: "Logout failed" });
+router.post("/logout", async (req, res) => {
+  await recordAuditLog(req, {
+    eventType: "auth.logout",
+    action: "Admin logout",
+    outcome: "success",
+    statusCode: 200,
+    details: {
+      logoutTarget: "admin"
     }
-    res.clearCookie("connect.sid"); // 🧹 Clear session cookie
-    res.json({ message: "Logout successful" });
   });
+  req.auditEventHandled = true;
+
+  res.clearCookie("token");
+  res.json({ message: "Logout successful" });
 });
 // in AdminRoutes.js
 router.get("/me", checkAdminSession, (req, res) => {
   res.json(req.session.admin);
 });
+router.get("/audit-logs", checkAdminSession, getAuditLogs);
+router.post("/audit-logs/delete-range", checkAdminSession, deleteAuditLogs);
 router.put("/change-password", checkAdminSession, changeAdminPassword);
 router.get("/hrs", checkAdminSession, getAllHRs);
 

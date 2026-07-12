@@ -39,14 +39,14 @@ const LeaveHistory = () => {
 
   useEffect(() => {
     if (!loading && !employee) {
-      navigate("/employee/login", {
+      navigate("/login", {
         state: { message: "Session expired. Please login again." },
       });
     }
 
     const fetchLeaves = async () => {
       try {
-        const res = await axios.get("http://localhost:8000/api/employee/my-leaves", {
+        const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/my-leaves", {
           withCredentials: true,
         });
         setLeaves(res.data);
@@ -117,7 +117,7 @@ const LeaveHistory = () => {
 
   return (
     <div>
-      <EmployeeNavbar onLogout={() => navigate("/employee/login")} />
+      <EmployeeNavbar />
 
       <ToastContainer position="top-right" autoClose={3000} theme="colored" />
 
@@ -125,14 +125,13 @@ const LeaveHistory = () => {
         <h2 className="text-xl font-bold mb-4 text-cyan-800">Your Leave History</h2>
         {error && <p className="text-red-600">{error}</p>}
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6 text-sm sm:text-base">
-          <div className="bg-blue-100 p-3 rounded">✅ Approved: {leaveSummary.approved}</div>
-          <div className="bg-yellow-100 p-3 rounded">⏳ Pending: {leaveSummary.pending}</div>
-          <div className="bg-red-100 p-3 rounded">❌ Rejected: {leaveSummary.rejected}</div>
-          <div className="bg-green-100 p-3 rounded">📘 Earned: {leaveSummary.earned}</div>
-          <div className="bg-purple-100 p-3 rounded">🤒 Sick: {leaveSummary.sick}</div>
-          <div className="bg-orange-100 p-3 rounded">🛑 Casual: {leaveSummary.casual}</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6 text-sm sm:text-base text-slate-800">
+          <div className="bg-blue-100 p-3 rounded">Approved: {leaveSummary.approved}</div>
+          <div className="bg-yellow-100 p-3 rounded">Pending: {leaveSummary.pending}</div>
+          <div className="bg-red-100 p-3 rounded">Rejected: {leaveSummary.rejected}</div>
+          <div className="bg-green-100 p-3 rounded">Earned: {leaveSummary.earned}</div>
+          <div className="bg-purple-100 p-3 rounded">Sick: {leaveSummary.sick}</div>
+          <div className="bg-orange-100 p-3 rounded">Casual: {leaveSummary.casual}</div>
         </div>
 
         {/* Shimmer or Data */}

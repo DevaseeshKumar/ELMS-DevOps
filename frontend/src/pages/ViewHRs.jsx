@@ -20,7 +20,7 @@ const ViewHRs = () => {
   const [showModal, setShowModal] = useState(false);
   const [selectedHR, setSelectedHR] = useState(null);
 
-  // ✅ For QR Modal
+  // For QR Modal
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrValue, setQrValue] = useState("");
   const [qrTimestamp, setQrTimestamp] = useState("");
@@ -32,7 +32,7 @@ const ViewHRs = () => {
         autoClose: 3000,
         theme: "colored",
       });
-      setTimeout(() => navigate("/admin/login"), 1000);
+      setTimeout(() => navigate("/login"), 1000);
     }
   }, [admin, loading, navigate]);
 
@@ -44,7 +44,7 @@ const ViewHRs = () => {
     try {
       setIsLoading(true);
       setFetchError(false);
-      const res = await fetch("http://localhost:8000/api/admin/hrs", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/hrs", {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch HRs");
@@ -68,7 +68,7 @@ const ViewHRs = () => {
   const handleDelete = async () => {
     if (!selectedHR) return;
     try {
-      const res = await fetch(`http://localhost:8000/api/admin/hr/${selectedHR._id}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/admin/hr/${selectedHR._id}`, {
         method: "DELETE",
         credentials: "include",
       });
@@ -187,7 +187,7 @@ const ViewHRs = () => {
                   <div className="flex items-center gap-5">
                     {hr.profileImage ? (
                       <img
-                        src={`http://localhost:8000${hr.profileImage}`}
+                        src={`${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${hr.profileImage}`}
                         alt="HR"
                         className="w-16 h-16 rounded-full object-cover border-2 border-indigo-500"
                       />
@@ -253,7 +253,7 @@ setQrTimestamp(timestamp);
           )}
         </div>
 
-        {/* ✅ Delete Confirmation Modal */}
+        {/* Delete Confirmation Modal */}
         {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white p-6 rounded-lg shadow-md text-center">
@@ -282,7 +282,7 @@ setQrTimestamp(timestamp);
           </div>
         )}
 
-        {/* ✅ QR Code Modal */}
+        {/* QR Code Modal */}
         {/* QR Modal */}
       {qrModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">

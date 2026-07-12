@@ -26,7 +26,7 @@ const EmployeeProfile = () => {
 
   useEffect(() => {
     if (!loading && !employee) {
-      navigate("/employee/login", {
+      navigate("/login", {
         state: { message: "Session expired. Please login again." },
       });
     }
@@ -35,7 +35,7 @@ const EmployeeProfile = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await axios.get("http://localhost:8000/api/employee/my-profile", {
+        const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/my-profile", {
           withCredentials: true,
         });
         setProfile(res.data);
@@ -81,7 +81,7 @@ const EmployeeProfile = () => {
           <div className="flex items-center justify-center mb-6">
             {profile.profileImage ? (
               <img
-                src={`http://localhost:8000${profile.profileImage}`}
+                src={`${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${profile.profileImage}`}
                 alt={`${profile.username}'s profile`}
                 className="w-28 h-28 rounded-full object-cover border-4 border-cyan-500 shadow-md"
               />
@@ -95,18 +95,18 @@ const EmployeeProfile = () => {
           <h2 className="text-2xl font-bold text-center text-cyan-700 mb-6">My Profile</h2>
 
           <div className="space-y-2 text-gray-800 text-[15px] leading-relaxed">
-            <p><span className="font-semibold text-cyan-700">👤 Username:</span> {profile.username}</p>
-            <p><span className="font-semibold text-cyan-700">📧 Email:</span> {profile.email}</p>
-            <p><span className="font-semibold text-cyan-700">📱 Phone:</span> {profile.phone}</p>
-            <p><span className="font-semibold text-cyan-700">🚻 Gender:</span> {profile.gender}</p>
-            <p><span className="font-semibold text-cyan-700">🏢 Department:</span> {profile.department}</p>
+            <p><span className="font-semibold text-cyan-700">Username:</span> {profile.username}</p>
+            <p><span className="font-semibold text-cyan-700">Email:</span> {profile.email}</p>
+            <p><span className="font-semibold text-cyan-700">Phone:</span> {profile.phone}</p>
+            <p><span className="font-semibold text-cyan-700">Gender:</span> {profile.gender}</p>
+            <p><span className="font-semibold text-cyan-700">Department:</span> {profile.department}</p>
           </div>
 
           <button
             className="mt-6 w-full bg-cyan-600 text-white py-2 rounded-full shadow hover:bg-cyan-700 hover:scale-[1.03] transition-all duration-200"
             onClick={() => navigate("/employee/update-profile")}
           >
-            ✏️ Edit Profile
+            Edit Profile
           </button>
         </div>
       </div>

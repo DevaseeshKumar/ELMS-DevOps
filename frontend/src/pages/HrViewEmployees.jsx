@@ -23,7 +23,7 @@ const ViewEmployeesHR = () => {
         theme: "colored",
       });
       setTimeout(() => {
-        navigate("/hr/login", { replace: true });
+        navigate("/login", { replace: true });
       }, 3000);
     }
   }, [hr, loading, navigate]);
@@ -37,7 +37,7 @@ const ViewEmployeesHR = () => {
 
   const fetchEmployees = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/hr/hr-employees", {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/hr-employees", {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch employees");
@@ -62,7 +62,7 @@ const ViewEmployeesHR = () => {
 
   const fetchLeaves = async () => {
     try {
-      const res = await axios.get("http://localhost:8000/api/hr/leaves", {
+      const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/leaves", {
         withCredentials: true,
       });
       const leaves = res.data;
@@ -162,7 +162,7 @@ const ViewEmployeesHR = () => {
                       <img
                         src={
                           emp.profileImage
-                            ? `http://localhost:8000${emp.profileImage}`
+                            ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${emp.profileImage}`
                             : "https://via.placeholder.com/48"
                         }
                         alt="Profile"

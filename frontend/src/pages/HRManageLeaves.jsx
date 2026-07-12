@@ -9,7 +9,7 @@ import Footer from "../components/Footer";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable"; // ✅ import the default export
+import autoTable from "jspdf-autotable"; // import the default export
 
 
 const HRManageLeaves = () => {
@@ -27,7 +27,7 @@ const HRManageLeaves = () => {
   useEffect(() => {
     if (!loading && !hr) {
       toast.error("Session expired. Please login again.");
-      navigate("/hr/login");
+      navigate("/login");
     }
   }, [hr, loading, navigate]);
 
@@ -48,7 +48,7 @@ const HRManageLeaves = () => {
 
   const fetchLeaves = async () => {
     try {
-      const res = await axios.get("http://localhost:8000/api/hr/leaves", {
+      const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/leaves", {
         withCredentials: true,
       });
 
@@ -98,7 +98,7 @@ const HRManageLeaves = () => {
     setApprovingLeaveId(id);
     try {
       const res = await axios.put(
-        `http://localhost:8000/api/hr/leaves/${id}`,
+        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/hr/leaves/${id}`,
         {
           action: "Approved",
           reviewer: { username: hr.username, role: "HR" },
@@ -122,7 +122,7 @@ const HRManageLeaves = () => {
     setRejectingNowId(rejectingLeaveId);
     try {
       const res = await axios.put(
-        `http://localhost:8000/api/hr/leaves/${rejectingLeaveId}`,
+        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/hr/leaves/${rejectingLeaveId}`,
         {
           action: "Rejected",
           reason: rejectionReason,

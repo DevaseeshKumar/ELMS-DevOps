@@ -33,7 +33,7 @@ const ManageLeaves = () => {
         autoClose: 3000,
         theme: "colored",
       });
-      navigate("/admin/login");
+      navigate("/login");
     }
   }, [admin, loading, navigate]);
 
@@ -54,7 +54,7 @@ const ManageLeaves = () => {
 
   const fetchLeaves = async () => {
     try {
-      const res = await axios.get(`http://localhost:8000/api/admin/leaves`, {
+      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/admin/leaves`, {
         withCredentials: true,
       });
 
@@ -109,7 +109,7 @@ const ManageLeaves = () => {
     setApprovingLeaveId(id);
     try {
       const res = await axios.put(
-        `http://localhost:8000/api/admin/leave-decision/${id}`,
+        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/admin/leave-decision/${id}`,
         {
           action: "Approved",
           reviewer: { username: admin.username, role: "Admin" },
@@ -134,7 +134,7 @@ const ManageLeaves = () => {
     setRejectingNowId(rejectingLeaveId);
     try {
       const res = await axios.put(
-        `http://localhost:8000/api/admin/leave-decision/${rejectingLeaveId}`,
+        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/admin/leave-decision/${rejectingLeaveId}`,
         {
           action: "Rejected",
           reason: rejectionReason,

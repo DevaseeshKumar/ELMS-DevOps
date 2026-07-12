@@ -16,6 +16,7 @@ import autoTable from "jspdf-autotable";
 import Papa from "papaparse";
 import html2canvas from "html2canvas";
 import "react-toastify/dist/ReactToastify.css";
+import { FaFilePdf, FaFileCsv } from "react-icons/fa";
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28"];
 
@@ -54,7 +55,7 @@ const AdminDashboard = () => {
       });
       // Use setTimeout for a short delay so toast shows briefly before redirect
       const timeoutId = setTimeout(() => {
-        navigate("/admin/login", { replace: true });
+        navigate("/login", { replace: true });
       }, 1500);
 
       // Cleanup timeout if component unmounts
@@ -69,11 +70,11 @@ const AdminDashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      const empRes = await fetch("http://localhost:8000/api/admin/employees", { credentials: "include" });
+      const empRes = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/employees", { credentials: "include" });
       const empData = await empRes.json();
       setEmployeeCount(empData.length);
 
-      const hrRes = await fetch("http://localhost:8000/api/admin/hrs", { credentials: "include" });
+      const hrRes = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/hrs", { credentials: "include" });
       const hrData = await hrRes.json();
       setHRCount(hrData.length);
 
@@ -83,7 +84,7 @@ const AdminDashboard = () => {
       ];
       setUsers(combinedUsers);
 
-      const leaveRes = await axios.get("http://localhost:8000/api/admin/leaves", { withCredentials: true });
+      const leaveRes = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/leaves", { withCredentials: true });
       const leaves = leaveRes.data;
       const empMap = {};
       const monthlyMap = Array(12).fill(0);
@@ -265,29 +266,38 @@ const AdminDashboard = () => {
     <div>
       <AdminNavbar />
       <ToastContainer position="top-right" />
-      <div ref={dashboardRef} className="p-6 bg-gray-100 min-h-screen">
-        <h2 className="text-3xl font-bold text-gray-800 mb-2">Welcome, Admin!</h2>
-        <p className="text-gray-600 mb-6">Here’s an overview of your organization.</p>
+      <div ref={dashboardRef} className="p-6 bg-gray-100 dark:bg-slate-900 min-h-screen">
+        <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-2">Welcome, Admin!</h2>
+        <p className="text-gray-600 dark:text-slate-400 mb-6">Here’s an overview of your organization.</p>
 
-        <div className="mb-4 flex justify-end space-x-2">
+        <div className="mb-4 flex flex-wrap gap-3 justify-end">
           <button
             onClick={handleExportDashboardPDF}
-            className="bg-green-600 text-white px-3 py-1 rounded"
+            className="flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-cyan-700 hover:from-cyan-700 hover:to-cyan-800 text-white font-semibold px-4 py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg text-sm border-0"
             title="Export entire dashboard as PDF"
           >
-            Export Dashboard PDF
+            <FaFilePdf size={16} />
+            <span>Export Dashboard PDF</span>
           </button>
-          <button onClick={handleExportCSV} className="bg-blue-600 text-white px-3 py-1 rounded">
-            Export Users CSV
+          <button
+            onClick={handleExportCSV}
+            className="flex items-center gap-2 bg-slate-700 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg text-sm border-0 dark:bg-cyan-950 dark:hover:bg-cyan-900 border border-slate-600"
+          >
+            <FaFileCsv size={16} />
+            <span>Export Users CSV</span>
           </button>
-          <button onClick={handleExportPDF} className="bg-red-600 text-white px-3 py-1 rounded">
-            Export Users PDF
+          <button
+            onClick={handleExportPDF}
+            className="flex items-center gap-2 border border-cyan-600 hover:bg-cyan-50 dark:hover:bg-cyan-900/40 text-cyan-600 dark:text-cyan-400 font-semibold px-4 py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg text-sm bg-transparent"
+          >
+            <FaFilePdf size={16} />
+            <span>Export Users PDF</span>
           </button>
         </div>
 
         <div className="grid md:grid-cols-2 gap-8">
-          <div className="bg-white p-4 rounded shadow">
-            <h3 className="text-lg font-bold mb-2">Leave Distribution (Click to View Details)</h3>
+          <div className="bg-white dark:bg-slate-800 p-4 rounded shadow">
+            <h3 className="text-lg font-bold mb-2 dark:text-white">Leave Distribution (Click to View Details)</h3>
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
                 <Pie
@@ -308,7 +318,7 @@ const AdminDashboard = () => {
               </PieChart>
             </ResponsiveContainer>
             {clickedLeaveType && (
-              <div className="mt-4 text-sm text-gray-700 max-h-40 overflow-y-auto">
+              <div className="mt-4 text-sm text-gray-700 dark:text-slate-300 max-h-40 overflow-y-auto">
                 <strong>{clickedLeaveType} Leave Taken By:</strong>
                 <ul className="list-disc list-inside">
                   {leavePerEmployee
@@ -323,8 +333,8 @@ const AdminDashboard = () => {
             )}
           </div>
 
-          <div className="bg-white p-4 rounded shadow">
-            <h3 className="text-lg font-bold mb-2">System Users</h3>
+          <div className="bg-white dark:bg-slate-800 p-4 rounded shadow">
+            <h3 className="text-lg font-bold mb-2 dark:text-white">System Users</h3>
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={entityCountData}>
                 <CartesianGrid strokeDasharray="3 3" />
@@ -337,8 +347,8 @@ const AdminDashboard = () => {
             </ResponsiveContainer>
           </div>
 
-          <div className="bg-white p-4 rounded shadow">
-            <h3 className="text-lg font-bold mb-2">Monthly Leaves</h3>
+          <div className="bg-white dark:bg-slate-800 p-4 rounded shadow">
+            <h3 className="text-lg font-bold mb-2 dark:text-white">Monthly Leaves</h3>
             <ResponsiveContainer width="100%" height={250}>
               <LineChart data={monthlyLeaves}>
                 <CartesianGrid strokeDasharray="3 3" />
@@ -351,8 +361,8 @@ const AdminDashboard = () => {
             </ResponsiveContainer>
           </div>
 
-          <div className="bg-white p-4 rounded shadow overflow-x-auto">
-            <h3 className="text-lg font-bold mb-2">Leaves Per Employee</h3>
+          <div className="bg-white dark:bg-slate-800 p-4 rounded shadow overflow-x-auto">
+            <h3 className="text-lg font-bold mb-2 dark:text-white">Leaves Per Employee</h3>
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={leavePerEmployee}>
                 <XAxis dataKey="name" />
@@ -367,15 +377,15 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded shadow mt-8">
+        <div className="bg-white dark:bg-slate-800 p-4 rounded shadow mt-8">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-bold">All System Users</h3>
+            <h3 className="text-lg font-bold dark:text-white">All System Users</h3>
           </div>
 
           <input
             type="text"
             placeholder="Search users..."
-            className="mb-2 border px-2 py-1 rounded w-full md:w-1/3"
+            className="mb-2 border px-2 py-1 rounded w-full md:w-1/3 dark:bg-slate-700 dark:border-slate-600 dark:text-white"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -383,7 +393,7 @@ const AdminDashboard = () => {
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-sm border">
               <thead>
-                <tr className="bg-gray-200">
+                <tr className="bg-gray-200 dark:bg-slate-700">
                   <th
                     className="cursor-pointer px-3 py-2"
                     onClick={() => {
@@ -408,7 +418,7 @@ const AdminDashboard = () => {
               <tbody>
                 {filteredUsers.length > 0 ? (
                   filteredUsers.map((user, idx) => (
-                    <tr key={idx} className="border-t hover:bg-gray-50">
+                    <tr key={idx} className="border-t dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700">
                       <td className="px-3 py-2">{user.name}</td>
                       <td className="px-3 py-2">{user.role}</td>
                       <td className="px-3 py-2">{user.email}</td>
@@ -416,7 +426,7 @@ const AdminDashboard = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={3} className="text-center py-4 text-gray-500">
+                    <td colSpan={3} className="text-center py-4 text-gray-500 dark:text-slate-400">
                       No users found.
                     </td>
                   </tr>

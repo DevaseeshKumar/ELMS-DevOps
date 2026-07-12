@@ -17,6 +17,7 @@ const {
 } = require("../controllers/EmployeeController");
 
 const authEmployee = require("../middleware/authEmployee");
+const { recordAuditLog } = require("../utils/auditLogger");
 
 router.post("/login", loginEmployee);
 router.post("/forgot-password", forgotPasswordEmployee);
@@ -29,14 +30,20 @@ router.get("/me", authEmployee, getLoggedInEmployee);
 router.get("/my-profile", authEmployee, getMyProfile);
 router.put("/my-profile", authEmployee, updateMyProfile);
 router.get("/my-leaves", authEmployee, getMyLeaves);
-router.post("/logout", (req, res) => {
-  req.session.destroy(err => {
-    if (err) {
-      return res.status(500).json({ message: "Logout failed" });
+router.post("/logout", async (req, res) => {
+  await recordAuditLog(req, {
+    eventType: "auth.logout",
+    action: "Employee logout",
+    outcome: "success",
+    statusCode: 200,
+    details: {
+      logoutTarget: "employee"
     }
-    res.clearCookie("connect.sid");
-    res.json({ message: "Logged out successfully" });
   });
+  req.auditEventHandled = true;
+
+  res.clearCookie("token");
+  res.json({ message: "Logged out successfully" });
 });
 router.post(
   "/upload-profile-picture",

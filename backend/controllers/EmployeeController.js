@@ -5,6 +5,7 @@ const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
 const { generateResetToken } = require("../utils/tokenUtils");
 const { sendPasswordResetEmail } = require("../utils/emailService");
 const { isValidEmail } = require("../middleware/validation");
+const { recordAuditLog } = require("../utils/auditLogger");
 
 // ✅ Employee Login
 const loginEmployee = async (req, res) => {
@@ -25,13 +26,47 @@ const loginEmployee = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    // ✅ Save user object in session
-    req.session.user = {
-      _id: employee._id,
-      employeeId: employee.employeeId,
-      username: employee.username,
-      email: employee.email
+    // Generate JWT token
+    const jwt = require("jsonwebtoken");
+    const token = jwt.sign(
+      {
+        _id: employee._id,
+        employeeId: employee.employeeId,
+        username: employee.username,
+        email: employee.email,
+        role: "employee"
+      },
+      process.env.JWT_SECRET || "elms-jwt-secret-key-12345",
+      { expiresIn: "15m" }
+    );
+
+    // Temporarily set req.session for the audit log recorder to pick it up
+    req.session = {
+      user: {
+        _id: employee._id,
+        employeeId: employee.employeeId,
+        username: employee.username,
+        email: employee.email
+      }
     };
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      maxAge: 15 * 60 * 1000, // 15 minutes
+      sameSite: "lax",
+      secure: false, // Set to true in production if running HTTPS
+    });
+
+    await recordAuditLog(req, {
+      eventType: "auth.login",
+      action: "Employee login",
+      outcome: "success",
+      statusCode: 200,
+      details: {
+        loginTarget: "employee"
+      }
+    });
+    req.auditEventHandled = true;
 
     res.status(200).json({
       message: "Login successful",

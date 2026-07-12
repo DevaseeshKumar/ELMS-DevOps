@@ -37,7 +37,7 @@ const HrDashboard = () => {
 
   useEffect(() => {
     if (!loading && !hr) {
-      navigate("/hr/login", {
+      navigate("/login", {
         state: { message: "Session expired. Please login again." },
       });
     }
@@ -60,7 +60,7 @@ const HrDashboard = () => {
 
   const fetchLeaves = async () => {
     try {
-      const res = await axios.get("http://localhost:8000/api/hr/leaves", {
+      const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/leaves", {
         withCredentials: true,
       });
 

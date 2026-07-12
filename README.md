@@ -102,7 +102,7 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - **Runtime**: Node.js 18+
 - **Framework**: Express.js
 - **Database**: MongoDB with Mongoose ODM
-- **Authentication**: Express Session
+- **Authentication**: JSON Web Tokens (JWT) inside secure httpOnly Cookies with 15-minute expiration
 - **Password Hashing**: bcryptjs
 - **Email**: Nodemailer
 - **File Upload**: Multer
@@ -313,6 +313,54 @@ The project supports Jenkins for continuous integration and deployment. Configur
 2. Run tests
 3. Build Docker images
 4. Deploy to production
+
+---
+
+## 🔄 Recent Changes & Architecture Updates
+
+This project recently transitioned from memory-stored Express sessions to secure, stateless **JWT Cookie-based Authentication**:
+- **Authentication tokens** are signed using `jsonwebtoken` and stored inside a client browser cookie (`token`) with the `httpOnly` and `sameSite: "lax"` properties.
+- **Token expiration** is strictly set to **15 minutes**.
+- **Automated Redirects**: Front-end custom React hooks (`useAdminSession.jsx`, `useEmployeeSession.jsx`, `useHRSession.jsx`) detect HTTP `401 Unauthorized` responses and route the client back to `/login` with warning toast notifications.
+- **De-duplication**: Replaced redundant auth screens with a single unified `/login` page and a sequential checker matching roles automatically.
+
+---
+
+## 📋 Custom Audit Logging (Without OpenTelemetry or UA Agent)
+
+The system records system-wide user actions and API lifecycle audits dynamically **without external dependencies** like OpenTelemetry or a User Agent daemon:
+
+### How it Works
+1. **Express Response Hook Middleware (`auditMiddleware`)**:
+   We hook directly into the standard Express middleware pipeline. Before passing control down to the router, we attach a callback listening to the Node.js HTTP `res.on("finish")` event.
+2. **Post-Response Audit Execution**:
+   Once the response has finished transferring to the client (guaranteeing correct outcome/status logging), the listener intercepts the operation context, collecting:
+   - **Actor metadata**: Resolves role, user ID, email, and IP address.
+   - **API lifecycle parameters**: Method (e.g. GET/POST), route path, outcome (success/failure), and response HTTP status code.
+   - **Sensitive Data Redaction**: The request body is sanitized; sensitive fields such as `password` or `token` are automatically replaced with `[REDACTED]` prior to storage.
+3. **Database Write**:
+   The resulting payload is written immediately to a Mongoose-managed `AuditLog` collection, making the logs instantly queryable on the administrator's Audit Log screen.
+
+---
+
+## 🪵 Production Application Logging (Winston Setup)
+
+The application uses **Winston** alongside **Winston Daily Rotate File** to manage standard runtime, HTTP request tracing, and error logs:
+
+### Configured Transports
+1. **Console Transport**:
+   - Prints colorized logs (green for info, red for error, yellow for warn, magenta for http) inside the terminal.
+   - Formatted as readable timestamps and message strings.
+2. **Combined Log Rotation** (`logs/combined-%DATE%.log`):
+   - Stores all runtime logs (`info` level and above) in structured JSON format.
+   - Automatically rolls over to a new file daily.
+3. **Error Log Rotation** (`logs/error-%DATE%.log`):
+   - Filters and stores only `error` level warnings in structured JSON format.
+
+### Log Management Policy
+- Log files are compressed automatically to save space (`zippedArchive: true`).
+- Max file size threshold is set to `20m` per log file.
+- Retention window is limited to `14d` (14 days), automatically deleting older logs.
 
 ---
 

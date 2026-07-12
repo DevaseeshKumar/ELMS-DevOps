@@ -44,32 +44,20 @@ const fetchIPAddress = async () => {
       });
     }
   }, [location.state]);
+
 useEffect(() => {
   if (!loading) {
     if (!employee) {
-      navigate("/employee/login", {
+      navigate("/login", {
         state: { message: "Session expired. Please login again." },
       });
     } else {
       setForm((prev) => ({ ...prev, employeeId: employee.employeeId }));
       getCurrentLocation();
-      fetchIPAddress(); // ← fetch IP here
+      fetchIPAddress(); // fetch IP here
     }
   }
 }, [employee, loading, navigate]);
-
-  useEffect(() => {
-    if (!loading) {
-      if (!employee) {
-        navigate("/employee/login", {
-          state: { message: "Session expired. Please login again." },
-        });
-      } else {
-        setForm((prev) => ({ ...prev, employeeId: employee.employeeId }));
-        getCurrentLocation();
-      }
-    }
-  }, [employee, loading, navigate]);
 
   const getCurrentLocation = () => {
     if (navigator.geolocation) {
@@ -105,7 +93,7 @@ useEffect(() => {
 
     try {
       const res = await axios.post(
-        "http://localhost:8000/api/employee/apply-leave",
+        (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/apply-leave",
         form,
         { withCredentials: true }
       );
@@ -132,7 +120,7 @@ useEffect(() => {
 
   return (
     <div>
-      <EmployeeNavbar onLogout={() => navigate("/employee/login")} />
+      <EmployeeNavbar />
 
       <ToastContainer position="top-right" autoClose={3000} pauseOnHover theme="colored" />
 

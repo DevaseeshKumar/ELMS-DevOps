@@ -6,6 +6,7 @@ const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
 const { generateResetToken } = require("../utils/tokenUtils");
 const { sendPasswordResetEmail, sendLeaveDecisionEmail } = require("../utils/emailService");
 const { isValidEmail } = require("../middleware/validation");
+const { recordAuditLog } = require("../utils/auditLogger");
 
 // ✅ HR Registration
 const registerHR = async (req, res) => {
@@ -72,13 +73,41 @@ const loginHR = async (req, res) => {
       return res.status(401).json({ message: "Invalid password" });
     }
 
-    // ✅ Save HR info in session
-    req.session.hr = {
-      _id: hr._id,
-      username: hr.username,
-      email: hr.email
+    // Generate JWT token
+    const jwt = require("jsonwebtoken");
+    const token = jwt.sign(
+      { _id: hr._id, username: hr.username, email: hr.email, role: "hr" },
+      process.env.JWT_SECRET || "elms-jwt-secret-key-12345",
+      { expiresIn: "15m" }
+    );
+
+    // Temporarily set req.session for the audit log recorder to pick it up
+    req.session = {
+      hr: {
+        _id: hr._id,
+        username: hr.username,
+        email: hr.email
+      },
+      hrId: hr._id
     };
-    req.session.hrId = hr._id; // Keep for backward compatibility
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      maxAge: 15 * 60 * 1000, // 15 minutes
+      sameSite: "lax",
+      secure: false, // Set to true in production if running HTTPS
+    });
+
+    await recordAuditLog(req, {
+      eventType: "auth.login",
+      action: "HR login",
+      outcome: "success",
+      statusCode: 200,
+      details: {
+        loginTarget: "hr"
+      }
+    });
+    req.auditEventHandled = true;
 
     res.json({ message: "HR login successful", hrId: hr._id });
   } catch (err) {
@@ -158,14 +187,19 @@ const resetPasswordHR = async (req, res) => {
 // ✅ HR Logout
 const logoutHR = (req, res) => {
   try {
-    req.session.destroy((err) => {
-      if (err) {
-        console.error("Session destroy error:", err);
-        return res.status(500).json({ message: "Failed to logout" });
+    recordAuditLog(req, {
+      eventType: "auth.logout",
+      action: "HR logout",
+      outcome: "success",
+      statusCode: 200,
+      details: {
+        logoutTarget: "hr"
       }
-      res.clearCookie("connect.sid");
-      res.json({ message: "HR logged out" });
     });
+    req.auditEventHandled = true;
+
+    res.clearCookie("token");
+    res.json({ message: "HR logged out" });
   } catch (err) {
     console.error("Logout error:", err);
     res.status(500).json({ message: "Failed to logout" });

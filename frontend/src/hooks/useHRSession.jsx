@@ -10,13 +10,13 @@ export const useHRSession = () => {
   useEffect(() => {
     const checkSession = async () => {
       try {
-        const res = await fetch("http://localhost:8000/api/hr/profile", {
+        const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/profile", {
           credentials: "include",
         });
 
         if (res.status === 401) {
           setHr(null);
-          navigate("/hr/login", {
+          navigate("/login", {
             state: { message: "Session expired. Please login again." },
           });
         } else {
@@ -25,7 +25,7 @@ export const useHRSession = () => {
         }
       } catch (err) {
         setHr(null);
-        navigate("/hr/login", {
+        navigate("/login", {
           state: { message: "Session expired. Please login again." },
         });
       } finally {

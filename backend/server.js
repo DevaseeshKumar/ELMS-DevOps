@@ -1,10 +1,12 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const session = require("express-session");
 require("dotenv").config();
+const logger = require("./utils/logger");
 
 const app = express();
+app.disable('etag'); // Prevent 304 (Not Modified) status codes by disabling ETags caching
+const { auditMiddleware } = require("./utils/auditLogger");
 
 app.use(cors({
   origin: "http://localhost:5173",
@@ -12,27 +14,24 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// ✅ Session middleware MUST come before routes
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "your_default_secret",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      maxAge: 10 * 60 * 1000, // 10 minutes
-      secure: false,          // true only in production with HTTPS
-      httpOnly: true,
-      sameSite: "lax",        // ✅ add this to allow cross-origin cookie sharing
-    },
-  })
-);
+const cookieParser = require("cookie-parser");
+app.use(cookieParser());
+// ✅ session is dynamically populated from JWT in middlewares, so no express-session needed here
+
+// HTTP Request logging transport
+app.use((req, res, next) => {
+  logger.http(`${req.method} ${req.originalUrl}`);
+  next();
+});
+
+app.use(auditMiddleware);
 const path = require("path");
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // ✅ Connect MongoDB
 mongoose.connect(process.env.mongodburl)
-  .then(() => console.log("✅ Connected to MongoDB"))
-  .catch((err) => console.error("❌ MongoDB connection error:", err.message));
+  .then(() => logger.info("Connected to MongoDB"))
+  .catch((err) => logger.error("MongoDB connection error: " + err.message));
 
 // ✅ Routes
 const adminRoutes = require('./routes/AdminRoutes');
@@ -53,5 +52,5 @@ app.get('/', (req, res) => {
 
 const PORT = 8000;
 app.listen(PORT, () => {
-  console.log(`🚀 Server running at http://localhost:${PORT}`);
+  logger.info(`Server running at http://localhost:${PORT}`);
 });

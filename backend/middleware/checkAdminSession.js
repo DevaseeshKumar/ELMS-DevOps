@@ -1,7 +1,20 @@
+const jwt = require("jsonwebtoken");
+
 module.exports = (req, res, next) => {
-  if (req.session && req.session.admin) {
-    next();
-  } else {
-    res.status(401).json({ message: "Unauthorized" });
+  const token = req.cookies?.token;
+  if (!token) {
+    return res.status(401).json({ message: "Session expired. Please login again." });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || "elms-jwt-secret-key-12345");
+    if (decoded.role === "admin") {
+      req.session = { admin: decoded };
+      next();
+    } else {
+      res.status(401).json({ message: "Unauthorized. Admin access required." });
+    }
+  } catch (err) {
+    res.status(401).json({ message: "Session expired. Please login again." });
   }
 };

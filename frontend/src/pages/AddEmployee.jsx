@@ -27,7 +27,7 @@ const AddEmployee = () => {
         autoClose: 3000,
         theme: "colored",
       });
-      navigate("/admin/login", { state: { message: "Session expired" } });
+      navigate("/login", { state: { message: "Session expired" } });
     }
   }, [admin, loading, navigate]);
 
@@ -40,7 +40,7 @@ const AddEmployee = () => {
 
     try {
       const res = await axios.post(
-        "http://localhost:8000/api/admin/add-employee",
+        (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/add-employee",
         form,
         { withCredentials: true }
       );
