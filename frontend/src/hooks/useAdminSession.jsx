@@ -9,7 +9,7 @@ export const useAdminSession = () => {
 
   useEffect(() => {
     axios
-      .get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/me", {
+      .get((import.meta.env.VITE_API_BASE_URL) + "/api/admin/me", {
         withCredentials: true,
       })
       .then((res) => setAdmin(res.data))
@@ -27,3 +27,4 @@ export const useAdminSession = () => {
 
   return { admin, loading };
 };
+

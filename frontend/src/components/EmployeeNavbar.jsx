@@ -23,7 +23,7 @@ const EmployeeNavbar = () => {
   useEffect(() => {
     const fetchEmployee = async () => {
       try {
-        const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/my-profile", { credentials: "include" });
+        const res = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/employee/my-profile", { credentials: "include" });
         if (res.ok) setEmployee(await res.json());
       } catch (err) {
         console.error("Failed to fetch employee:", err);
@@ -53,7 +53,7 @@ const EmployeeNavbar = () => {
 
   const handleLogout = async () => {
     try {
-      await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/logout", { method: "POST", credentials: "include" });
+      await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/employee/logout", { method: "POST", credentials: "include" });
       localStorage.clear();
       navigate("/login");
     } catch (err) {
@@ -93,7 +93,7 @@ const EmployeeNavbar = () => {
                 <img
                   src={
                     employee?.profileImage
-                      ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${employee.profileImage}?t=${Date.now()}`
+                      ? `${import.meta.env.VITE_API_BASE_URL}${employee.profileImage}?t=${Date.now()}`
                       : `https://ui-avatars.com/api/?name=${employee?.username || "E"}&background=0ea5e9&color=fff`
                   }
                   alt="Avatar"
@@ -162,7 +162,7 @@ const EmployeeNavbar = () => {
             </button>
             <span className="font-semibold text-slate-800 dark:text-slate-200 hidden sm:inline">{employee?.username || "Employee"}</span>
             <img
-              src={employee?.profileImage ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${employee.profileImage}?t=${Date.now()}` : `https://ui-avatars.com/api/?name=${employee?.username || "E"}&background=0ea5e9&color=fff`}
+              src={employee?.profileImage ? `${import.meta.env.VITE_API_BASE_URL}${employee.profileImage}?t=${Date.now()}` : `https://ui-avatars.com/api/?name=${employee?.username || "E"}&background=0ea5e9&color=fff`}
               alt="Avatar" className="w-9 h-9 rounded-full object-cover border-2 border-slate-300 dark:border-cyan-700"
             />
           </div>
@@ -173,3 +173,4 @@ const EmployeeNavbar = () => {
 };
 
 export default EmployeeNavbar;
+

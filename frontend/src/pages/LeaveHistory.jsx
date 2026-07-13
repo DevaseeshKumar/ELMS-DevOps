@@ -46,7 +46,7 @@ const LeaveHistory = () => {
 
     const fetchLeaves = async () => {
       try {
-        const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/my-leaves", {
+        const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/employee/my-leaves", {
           withCredentials: true,
         });
         setLeaves(res.data);
@@ -249,3 +249,4 @@ const LeaveHistory = () => {
 };
 
 export default LeaveHistory;
+

@@ -40,7 +40,7 @@ const AddEmployee = () => {
 
     try {
       const res = await axios.post(
-        (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/add-employee",
+        (import.meta.env.VITE_API_BASE_URL) + "/api/admin/add-employee",
         form,
         { withCredentials: true }
       );
@@ -153,3 +153,4 @@ const AddEmployee = () => {
 };
 
 export default AddEmployee;
+

@@ -93,7 +93,7 @@ useEffect(() => {
 
     try {
       const res = await axios.post(
-        (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/apply-leave",
+        (import.meta.env.VITE_API_BASE_URL) + "/api/employee/apply-leave",
         form,
         { withCredentials: true }
       );
@@ -238,3 +238,4 @@ useEffect(() => {
 };
 
 export default ApplyLeave;
+

@@ -23,7 +23,7 @@ const HrNavbar = () => {
   useEffect(() => {
     const fetchHR = async () => {
       try {
-        const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/profile", { credentials: "include" });
+        const res = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/hr/profile", { credentials: "include" });
         if (res.ok) setHr(await res.json());
       } catch (err) {
         console.error("Failed to fetch HR:", err);
@@ -53,7 +53,7 @@ const HrNavbar = () => {
 
   const handleLogout = async () => {
     try {
-      await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/logout", { method: "POST", credentials: "include" });
+      await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/hr/logout", { method: "POST", credentials: "include" });
       localStorage.clear();
       navigate("/login");
     } catch (err) {
@@ -93,7 +93,7 @@ const HrNavbar = () => {
                 <img
                   src={
                     hr?.profileImage
-                      ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${hr.profileImage}?t=${Date.now()}`
+                      ? `${import.meta.env.VITE_API_BASE_URL}${hr.profileImage}?t=${Date.now()}`
                       : `https://ui-avatars.com/api/?name=${hr?.username || "H"}&background=0ea5e9&color=fff`
                   }
                   alt="Avatar"
@@ -162,7 +162,7 @@ const HrNavbar = () => {
             </button>
             <span className="font-semibold text-slate-800 dark:text-slate-200 hidden sm:inline">{hr?.username || "HR"}</span>
             <img
-              src={hr?.profileImage ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${hr.profileImage}?t=${Date.now()}` : `https://ui-avatars.com/api/?name=${hr?.username || "H"}&background=0ea5e9&color=fff`}
+              src={hr?.profileImage ? `${import.meta.env.VITE_API_BASE_URL}${hr.profileImage}?t=${Date.now()}` : `https://ui-avatars.com/api/?name=${hr?.username || "H"}&background=0ea5e9&color=fff`}
               alt="Avatar" className="w-9 h-9 rounded-full object-cover border-2 border-slate-300 dark:border-cyan-700"
             />
           </div>
@@ -173,3 +173,4 @@ const HrNavbar = () => {
 };
 
 export default HrNavbar;
+

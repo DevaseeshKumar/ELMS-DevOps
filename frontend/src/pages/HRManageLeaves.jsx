@@ -48,7 +48,7 @@ const HRManageLeaves = () => {
 
   const fetchLeaves = async () => {
     try {
-      const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/hr/leaves", {
+      const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/hr/leaves", {
         withCredentials: true,
       });
 
@@ -98,7 +98,7 @@ const HRManageLeaves = () => {
     setApprovingLeaveId(id);
     try {
       const res = await axios.put(
-        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/hr/leaves/${id}`,
+        `${import.meta.env.VITE_API_BASE_URL}/api/hr/leaves/${id}`,
         {
           action: "Approved",
           reviewer: { username: hr.username, role: "HR" },
@@ -122,7 +122,7 @@ const HRManageLeaves = () => {
     setRejectingNowId(rejectingLeaveId);
     try {
       const res = await axios.put(
-        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/hr/leaves/${rejectingLeaveId}`,
+        `${import.meta.env.VITE_API_BASE_URL}/api/hr/leaves/${rejectingLeaveId}`,
         {
           action: "Rejected",
           reason: rejectionReason,
@@ -330,3 +330,4 @@ const HRManageLeaves = () => {
 };
 
 export default HRManageLeaves;
+

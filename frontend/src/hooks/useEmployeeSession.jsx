@@ -8,7 +8,7 @@ export const useEmployeeSession = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/employee/me", {
+    axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/employee/me", {
       withCredentials: true
     })
     .then((res) => setEmployee(res.data))
@@ -26,3 +26,4 @@ export const useEmployeeSession = () => {
 
   return { employee, loading };
 };
+

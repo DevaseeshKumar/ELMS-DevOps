@@ -25,7 +25,7 @@ const ForgotPassword = () => {
 
     for (const endpoint of endpoints) {
       try {
-        const url = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${endpoint}`;
+        const url = `${import.meta.env.VITE_API_BASE_URL}${endpoint}`;
         const res = await axios.post(url, { email });
         success = true;
         message = res.data.message || "Reset link sent! Check your email.";
@@ -100,3 +100,4 @@ const ForgotPassword = () => {
 };
 
 export default ForgotPassword;
+

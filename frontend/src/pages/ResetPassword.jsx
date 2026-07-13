@@ -39,7 +39,7 @@ const ResetPassword = () => {
 
     for (const endpoint of endpoints) {
       try {
-        const url = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${endpoint}`;
+        const url = `${import.meta.env.VITE_API_BASE_URL}${endpoint}`;
         const res = await axios.post(url, { newPassword });
         success = true;
         message = res.data.message || "Password reset successful! Redirecting to login...";
@@ -119,3 +119,4 @@ const ResetPassword = () => {
 };
 
 export default ResetPassword;
+

@@ -52,7 +52,7 @@ const AuditLogs = () => {
       if (eventType) params.eventType = eventType;
       if (outcome) params.outcome = outcome;
 
-      const res = await axios.get((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/audit-logs", {
+      const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/admin/audit-logs", {
         withCredentials: true,
         params,
       });
@@ -124,7 +124,7 @@ const AuditLogs = () => {
   const executeDeleteRange = async () => {
     try {
       const res = await axios.post(
-        (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/audit-logs/delete-range",
+        (import.meta.env.VITE_API_BASE_URL) + "/api/admin/audit-logs/delete-range",
         { from: deleteFrom, to: deleteTo },
         { withCredentials: true }
       );

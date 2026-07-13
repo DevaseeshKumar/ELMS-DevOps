@@ -41,7 +41,7 @@ const Login = () => {
 
     for (const ep of endpoints) {
       try {
-        const url = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${ep.api}`;
+        const url = `${import.meta.env.VITE_API_BASE_URL}${ep.api}`;
         const res = await axios.post(
           url,
           { email: form.email, password: form.password },
@@ -172,3 +172,4 @@ const Login = () => {
 };
 
 export default Login;
+

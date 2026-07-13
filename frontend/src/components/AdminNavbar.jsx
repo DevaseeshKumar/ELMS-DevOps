@@ -26,7 +26,7 @@ const AdminNavbar = () => {
   useEffect(() => {
     const fetchAdmin = async () => {
       try {
-        const res = await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/my-profile", {
+        const res = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/admin/my-profile", {
           credentials: "include",
         });
         if (res.ok) setAdmin(await res.json());
@@ -58,7 +58,7 @@ const AdminNavbar = () => {
 
   const handleLogout = async () => {
     try {
-      await fetch((import.meta.env.VITE_API_BASE_URL || "http://localhost:8000") + "/api/admin/logout", {
+      await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/admin/logout", {
         method: "POST",
         credentials: "include",
       });
@@ -108,7 +108,7 @@ const AdminNavbar = () => {
                 <img
                   src={
                     admin?.profileImage
-                      ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${admin.profileImage}?t=${Date.now()}`
+                      ? `${import.meta.env.VITE_API_BASE_URL}${admin.profileImage}?t=${Date.now()}`
                       : `https://ui-avatars.com/api/?name=${admin?.username || "A"}&background=0ea5e9&color=fff`
                   }
                   alt="Avatar"
@@ -194,7 +194,7 @@ const AdminNavbar = () => {
             <img
               src={
                 admin?.profileImage
-                  ? `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}${admin.profileImage}?t=${Date.now()}`
+                  ? `${import.meta.env.VITE_API_BASE_URL}${admin.profileImage}?t=${Date.now()}`
                   : `https://ui-avatars.com/api/?name=${admin?.username || "A"}&background=0ea5e9&color=fff`
               }
               alt="Avatar"
@@ -208,3 +208,4 @@ const AdminNavbar = () => {
 };
 
 export default AdminNavbar;
+
