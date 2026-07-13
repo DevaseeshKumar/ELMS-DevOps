@@ -9,7 +9,7 @@ app.disable('etag'); // Prevent 304 (Not Modified) status codes by disabling ETa
 const { auditMiddleware } = require("./utils/auditLogger");
 
 app.use(cors({
-  origin: "http://localhost:5173","https://leavo.netlify.app",
+  origin: ["http://localhost:5173", "https://leavo.netlify.app"],
   credentials: true
 }));
 app.use(express.json());
