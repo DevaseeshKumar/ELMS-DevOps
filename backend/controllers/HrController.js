@@ -91,12 +91,14 @@ const loginHR = async (req, res) => {
       hrId: hr._id
     };
 
-    res.cookie("token", token, {
+    const cookieOptions = {
       httpOnly: true,
       maxAge: 15 * 60 * 1000, // 15 minutes
-      sameSite: "lax",
-      secure: false, // Set to true in production if running HTTPS
-    });
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production",
+    };
+
+    res.cookie("token", token, cookieOptions);
 
     await recordAuditLog(req, {
       eventType: "auth.login",

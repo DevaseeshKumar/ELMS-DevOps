@@ -8,9 +8,20 @@ const app = express();
 app.disable('etag'); // Prevent 304 (Not Modified) status codes by disabling ETags caching
 const { auditMiddleware } = require("./utils/auditLogger");
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://leavo.netlify.app",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 app.use(cors({
-  origin: ["http://localhost:5173", "https://leavo.netlify.app"],
-  credentials: true
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
 }));
 app.use(express.json());
 
