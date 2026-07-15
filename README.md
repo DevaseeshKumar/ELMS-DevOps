@@ -56,8 +56,20 @@ ELMS is a modern leave management solution built to enhance organizational effic
 ### 🔐 Security Features
 - Session-based authentication with secure cookies
 - Password hashing using bcrypt
-- Input validation and sanitization
+- Input validation, sanitization, and sensitive data redaction in audit logs
 - CORS protection and environment-based configuration
+- API and Authentication rate-limiting middlewares to prevent abuse
+
+### 💬 Real-Time Messaging & Collaboration
+- Instant messaging between Admins, HRs, and Employees
+- Support for secure file attachments and document sharing (images, PDFs, xlsx, etc.)
+- Message tracking and clean, responsive conversation layout
+
+### 🔔 Persistent Notification Center
+- Dropdown header widget indicating unread counts for all roles
+- "Clear All" logic that transitions active notifications out of the dropdown view into a persistent Notification History database log
+- Option to permanently delete individual notifications from the database
+- Visual Toast alerts on completion of operations
 
 ### 👥 Role-based Access Control
 
@@ -279,6 +291,22 @@ ELMS-DevOps/
 - `PUT /api/admin/employee/:id` - Update employee
 - `DELETE /api/admin/employee/:id` - Delete employee
 
+### Notifications
+
+- `GET /api/notifications` - Get active notifications
+- `GET /api/notifications/history` - Get cleared notification history (clearedAt not null)
+- `POST /api/notifications/clear-all` - Clear all active notifications (moves them to history)
+- `PUT /api/notifications/read-all` - Mark all notifications as read
+- `PUT /api/notifications/:id/read` - Mark single notification as read
+- `DELETE /api/notifications/:id` - Delete a notification permanently
+
+### Messages
+
+- `GET /api/messages/users` - List users available for messaging
+- `GET /api/messages/:userId` - Fetch message logs with a specific user
+- `POST /api/messages` - Send message (multipart/form-data for attachments)
+- `GET /api/messages/download/:filename` - Securely download file attachment
+
 For complete API documentation, see the route files in `backend/routes/`.
 
 ---
@@ -323,6 +351,34 @@ This project recently transitioned from memory-stored Express sessions to secure
 - **Token expiration** is strictly set to **15 minutes**.
 - **Automated Redirects**: Front-end custom React hooks (`useAdminSession.jsx`, `useEmployeeSession.jsx`, `useHRSession.jsx`) detect HTTP `401 Unauthorized` responses and route the client back to `/login` with warning toast notifications.
 - **De-duplication**: Replaced redundant auth screens with a single unified `/login` page and a sequential checker matching roles automatically.
+
+### 🌟 New Features & Middleware Implementations (DevOps Ready)
+
+1. **Real-Time Interactive Messaging**:
+   - Built a secure inter-role message system using custom REST routes.
+   - Integrated `multer` to handle secure file uploads (`uploads/message-files/`) with strict original filename sanitization and safe serving for downloads.
+   - Built frontend `Messages.jsx` to render real-time-like updates, profile context, and downloadable attachments.
+
+2. **Persistent Notification Dropdowns & Dedicated History View**:
+   - Redesigned header navbar widget templates across `AdminNavbar`, `HRNavbar`, and `EmployeeNavbar` to fetch active notifications, update unread state indicators, and offer one-click "Clear All".
+   - Implemented `NotificationHistory.jsx` leveraging dynamic pathname queries to auto-mount correct layout containers (sidebar/headers/footers) based on current roles.
+   - Added permanent delete operations utilizing backend standard DELETE request mappings, supported by user-facing visual `react-toastify` response alerts.
+
+3. **Rate Limiting & Threat Mitigation**:
+   - Added custom rate-limiter express configurations using `express-rate-limit` inside `middleware/rateLimiter.js`.
+   - Setup `authLimiter` allowing maximum 300 sequential authentications within 15 minutes before temporary client block (429 status code), preventing brute-force attacks on credentials.
+   - Set up `apiLimiter` applying general usage thresholds across general operations.
+
+4. **Expanded Native Node.js Test Runner Suite**:
+   - Integrated native test runner module (`node:test`) under `backend/tests/` to avoid external dependencies.
+   - Expanded coverage with `tests/notification.test.js` validating authentication checks, read status alterations, and deletion outcomes using mock requests and responses.
+
+5. **Premium Leave Balance Dashboard (Doughnut Progress)**:
+   - Designed custom SVG-based circular progress doughnut widgets showing exact Taken vs. Allowed balances for Earned, Sick, and Casual leaves on the Employee Dashboard.
+   
+6. **Automated Holiday Calendar Sync & Day Exclusions**:
+   - Added automated weekend and holiday filters that exclude non-working days from leave calculations when applying for leaves and tabulating summaries.
+   - Synchronized corporate public holiday records to dynamically overlay on the interactive Leave History calendar.
 
 ---
 

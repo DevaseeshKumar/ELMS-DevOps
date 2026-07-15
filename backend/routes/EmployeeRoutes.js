@@ -16,20 +16,22 @@ const {
   removeEmployeeProfilePicture,
 } = require("../controllers/EmployeeController");
 
-const authEmployee = require("../middleware/authEmployee");
 const { recordAuditLog } = require("../utils/auditLogger");
+const { authLimiter } = require("../middleware/rateLimiter");
+const { validateProfileUpdate } = require("../middleware/validation");
+const { authorize } = require("../middleware/auth");
 
-router.post("/login", loginEmployee);
-router.post("/forgot-password", forgotPasswordEmployee);
-router.post("/reset-password/:token", resetPasswordEmployee);
+router.post("/login", authLimiter, loginEmployee);
+router.post("/forgot-password", authLimiter, forgotPasswordEmployee);
+router.post("/reset-password/:token", authLimiter, resetPasswordEmployee);
 
 // ✅ Protected routes
-router.post("/apply-leave", authEmployee, applyLeave);
-router.get("/me", authEmployee, getLoggedInEmployee);
+router.post("/apply-leave", authorize("employee"), applyLeave);
+router.get("/me", authorize("employee"), getLoggedInEmployee);
 
-router.get("/my-profile", authEmployee, getMyProfile);
-router.put("/my-profile", authEmployee, updateMyProfile);
-router.get("/my-leaves", authEmployee, getMyLeaves);
+router.get("/my-profile", authorize("employee"), getMyProfile);
+router.put("/my-profile", authorize("employee"), validateProfileUpdate, updateMyProfile);
+router.get("/my-leaves", authorize("employee"), getMyLeaves);
 router.post("/logout", async (req, res) => {
   await recordAuditLog(req, {
     eventType: "auth.logout",
@@ -47,14 +49,14 @@ router.post("/logout", async (req, res) => {
 });
 router.post(
   "/upload-profile-picture",
-  authEmployee,
+  authorize("employee"),
   upload.single("profileImage"),
   uploadEmployeeProfilePicture
 );
 
 router.delete(
   "/remove-profile-picture",
-  authEmployee,
+  authorize("employee"),
   removeEmployeeProfilePicture
 );
 

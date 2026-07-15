@@ -29,53 +29,41 @@ const Login = () => {
     e.preventDefault();
     setIsLoading(true);
 
-    const endpoints = [
-      { role: "admin", api: "/api/admin/login", dashboard: "/admin/dashboard" },
-      { role: "hr", api: "/api/hr/login", dashboard: "/hr/dashboard" },
-      { role: "employee", api: "/api/employee/login", dashboard: "/employee/dashboard" }
-    ];
+    try {
+      const url = `${import.meta.env.VITE_API_BASE_URL}/api/auth/login`;
+      const res = await axios.post(
+        url,
+        { email: form.email, password: form.password },
+        { withCredentials: true }
+      );
 
-    let success = false;
-    let redirectUrl = "";
-    let errorMsg = "";
+      const { role, employeeId } = res.data;
 
-    for (const ep of endpoints) {
-      try {
-        const url = `${import.meta.env.VITE_API_BASE_URL}${ep.api}`;
-        const res = await axios.post(
-          url,
-          { email: form.email, password: form.password },
-          { withCredentials: true }
-        );
-        
-        success = true;
-        redirectUrl = ep.dashboard;
-
-        // Store employeeId for employee sessions if needed
-        if (ep.role === "employee" && res.data.employeeId) {
-          localStorage.setItem("employeeId", res.data.employeeId);
-        }
-
-        toast.success(res.data.message || "Login successful", {
-          position: "top-right",
-          autoClose: 1500,
-          theme: "colored",
-        });
-        break; // Stop on first success
-      } catch (err) {
-        // Keep checking other roles. Keep track of error if it's the last one.
-        errorMsg = err.response?.data?.message || "Invalid credentials";
+      // Store role and employeeId in localStorage
+      localStorage.setItem("role", role);
+      if (role === "employee" && employeeId) {
+        localStorage.setItem("employeeId", employeeId);
       }
-    }
 
-    if (success) {
+      toast.success(res.data.message || "Login successful", {
+        position: "top-right",
+        autoClose: 1500,
+        theme: "colored",
+      });
+
+      let redirectUrl = "/";
+      if (role === "admin") redirectUrl = "/admin/dashboard";
+      else if (role === "hr") redirectUrl = "/hr/dashboard";
+      else if (role === "employee") redirectUrl = "/employee/dashboard";
+
       setTimeout(() => {
         setIsLoading(false);
         navigate(redirectUrl);
       }, 1500);
-    } else {
+    } catch (err) {
       setIsLoading(false);
-      toast.error(errorMsg || "Invalid email or password", {
+      const errorMsg = err.response?.data?.message || "Invalid email or password";
+      toast.error(errorMsg, {
         position: "top-right",
         autoClose: 3000,
         theme: "colored",

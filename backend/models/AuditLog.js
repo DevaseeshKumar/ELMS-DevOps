@@ -37,6 +37,14 @@ const auditLogSchema = new mongoose.Schema(
       type: String,
       required: true
     },
+    frontendRoute: {
+      type: String,
+      default: null
+    },
+    deviceInfo: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    },
     statusCode: {
       type: Number,
       required: true

@@ -3,92 +3,123 @@ import MainNavbar from "../components/MainNavbar";
 import Footer from "../components/Footer";
 import Card from "../components/Card";
 
+const highlights = [
+  {
+    title: "Admin",
+    accent: "border-cyan-500 text-cyan-600 dark:text-cyan-400",
+    bullets: [
+      "Manage and approve HRs and employees",
+      "Oversee organization-wide leave operations",
+      "Control leave policies and holidays",
+      "Access unified audit logs tracking all route visits & API calls",
+    ],
+  },
+  {
+    title: "HR",
+    accent: "border-emerald-500 text-emerald-600 dark:text-emerald-400",
+    bullets: [
+      "Manage departmental employees",
+      "Process and approve leave requests",
+      "Track leave trends and generate reports",
+      "Communicate in real-time with admins and employees via chat",
+    ],
+  },
+  {
+    title: "Employee",
+    accent: "border-violet-500 text-violet-600 dark:text-violet-400",
+    bullets: [
+      "Apply for Casual, Sick, or Earned leaves",
+      "Track leave status and balances",
+      "Stay informed via real-time alerts & persistent history",
+      "Instant message with colleagues and upload attachments",
+    ],
+  },
+];
+
 const About = () => {
   return (
-    <div className="flex flex-col min-h-screen bg-white dark:bg-cyan-950 text-gray-800 dark:text-white transition-colors duration-300">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 transition-colors duration-300 dark:bg-cyan-950 dark:text-cyan-50">
       <MainNavbar />
 
-      <main className="flex-grow px-6 md:px-16 py-12 bg-gray-50 dark:bg-cyan-900/40">
-        {/* Intro Header */}
-        <div className="max-w-5xl mx-auto text-center mb-14">
-          <h1 className="text-4xl md:text-5xl font-extrabold mb-4 text-cyan-700 dark:text-cyan-400">
-            About Leavo
-          </h1>
-          <p className="text-lg text-gray-700 dark:text-cyan-100 leading-relaxed">
-            <strong>Leavo</strong> is a modern, secure, and efficient{" "}
-            <strong>Employee Leave Management System</strong> designed to automate and simplify the leave process across your organization.
-            With dedicated roles for <strong>Admins</strong>, <strong>HRs</strong>, and <strong>Employees</strong>, Leavo promotes transparency, accountability, and ease of use.
-          </p>
-        </div>
+      <main className="flex-grow px-6 py-12 md:px-16 lg:px-24">
+        <section className="mx-auto mb-14 max-w-6xl rounded-3xl border border-slate-200 bg-white/90 p-8 shadow-xl shadow-slate-200/70 backdrop-blur dark:border-cyan-800 dark:bg-cyan-950/70 dark:shadow-cyan-950/40 md:p-12">
+          <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+            <div>
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
+                About Leavo
+              </p>
+              <h1 className="mb-4 text-4xl font-extrabold text-slate-900 dark:text-white md:text-5xl">
+                Modern leave management for every team.
+              </h1>
+              <p className="text-lg leading-8 text-slate-600 dark:text-cyan-100">
+                <strong>Leavo</strong> is a secure and efficient employee leave management experience designed to simplify approvals, improve transparency, and reduce administrative effort.
+                With dedicated roles for <strong>Admins</strong>, <strong>HRs</strong>, and <strong>Employees</strong>, it keeps every stage of the leave process clear, collaborative, and organized.
+              </p>
+            </div>
 
-        {/* Role Highlights */}
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {/* Admin */}
-          <div className="bg-white dark:bg-cyan-950 border-t-4 border-cyan-500 rounded-xl shadow-lg p-6 hover:shadow-2xl transition">
-            <h3 className="text-xl font-bold mb-3 text-cyan-600 dark:text-cyan-400">Admin</h3>
-            <ul className="list-disc pl-5 space-y-2 text-gray-700 dark:text-cyan-100">
-              <li>Manage and approve HRs and employees</li>
-              <li>Oversee organization-wide leave operations</li>
-              <li>Control leave policies and holidays</li>
-              <li>Access full analytics and system settings</li>
-            </ul>
+            <div className="rounded-2xl border border-cyan-100 bg-cyan-50 p-6 text-left shadow-inner dark:border-cyan-800 dark:bg-cyan-900/70">
+              <h2 className="mb-3 text-xl font-semibold text-cyan-700 dark:text-cyan-300">
+                Why teams use Leavo
+              </h2>
+              <ul className="space-y-3 text-sm text-slate-700 dark:text-cyan-100">
+                <li>• Faster leave requests and approvals</li>
+                <li>• Clear visibility for employees and managers</li>
+                <li>• Real-time chat & file transfers between roles</li>
+                <li>• Persistent notification center & history logs</li>
+              </ul>
+            </div>
           </div>
+        </section>
 
-          {/* HR */}
-          <div className="bg-white dark:bg-cyan-950 border-t-4 border-green-500 rounded-xl shadow-lg p-6 hover:shadow-2xl transition">
-            <h3 className="text-xl font-bold mb-3 text-green-600 dark:text-green-400">HR</h3>
-            <ul className="list-disc pl-5 space-y-2 text-gray-700 dark:text-cyan-100">
-              <li>Manage departmental employees</li>
-              <li>Process and approve leave requests</li>
-              <li>Track leave trends and generate reports</li>
-              <li>Ensure policy compliance</li>
-            </ul>
-          </div>
+        <section className="mx-auto grid max-w-6xl gap-6 md:grid-cols-3">
+          {highlights.map((item) => (
+            <article
+              key={item.title}
+              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-200/60 transition hover:-translate-y-1 hover:shadow-xl dark:border-cyan-800 dark:bg-cyan-950/80 dark:shadow-cyan-950/40"
+            >
+              <h3 className={`mb-4 border-t-4 pt-3 text-xl font-bold ${item.accent}`}>
+                {item.title}
+              </h3>
+              <ul className="space-y-2 text-sm leading-7 text-slate-600 dark:text-cyan-100">
+                {item.bullets.map((bullet) => (
+                  <li key={bullet}>• {bullet}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </section>
 
-          {/* Employee */}
-          <div className="bg-white dark:bg-cyan-950 border-t-4 border-purple-500 rounded-xl shadow-lg p-6 hover:shadow-2xl transition">
-            <h3 className="text-xl font-bold mb-3 text-purple-600 dark:text-purple-400">Employee</h3>
-            <ul className="list-disc pl-5 space-y-2 text-gray-700 dark:text-cyan-100">
-              <li>Apply for Casual, Sick, or Earned leaves</li>
-              <li>Track leave status and balances</li>
-              <li>Stay informed via real-time alerts</li>
-              <li>Maintain and view personal leave history</li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Benefits Section */}
-        <div className="mt-20 text-center max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold mb-4 text-gray-800 dark:text-white">
-            Why Choose <span className="text-cyan-600 dark:text-cyan-400">Leavo</span>?
+        <section className="mx-auto mt-16 max-w-5xl rounded-3xl border border-slate-200 bg-white/80 px-6 py-10 text-center shadow-lg shadow-slate-200/60 dark:border-cyan-800 dark:bg-cyan-950/70 dark:shadow-cyan-950/40 md:px-10">
+          <h2 className="mb-4 text-3xl font-bold text-slate-900 dark:text-white">
+            Why choose <span className="text-cyan-600 dark:text-cyan-400">Leavo</span>?
           </h2>
-          <p className="text-lg text-gray-700 dark:text-cyan-100 mb-6">
-            Leavo streamlines every aspect of leave management—from application to approval—while reducing paperwork and manual errors.
-            It helps organizations stay compliant, productive, and transparent through a well-structured and user-friendly platform.
+          <p className="mx-auto mb-6 max-w-3xl text-lg leading-8 text-slate-600 dark:text-cyan-100">
+            Leavo simplifies every part of leave management while keeping the experience polished, dependable, and easy to follow for your whole organization.
           </p>
 
           <div className="flex flex-wrap justify-center gap-3">
-            <span className="px-4 py-2 bg-cyan-100 dark:bg-cyan-800 text-cyan-800 dark:text-cyan-100 rounded-full font-medium text-sm">
-              Role-Based Access
-            </span>
-            <span className="px-4 py-2 bg-green-100 dark:bg-green-800 text-green-800 dark:text-green-100 rounded-full font-medium text-sm">
-              Real-Time Alerts
-            </span>
-            <span className="px-4 py-2 bg-yellow-100 dark:bg-yellow-800 text-yellow-800 dark:text-yellow-100 rounded-full font-medium text-sm">
-              Exportable Reports
-            </span>
-            <span className="px-4 py-2 bg-purple-100 dark:bg-purple-800 text-purple-800 dark:text-purple-100 rounded-full font-medium text-sm">
-              Smart Dashboards
-            </span>
-            <span className="px-4 py-2 bg-blue-100 dark:bg-blue-855 text-blue-800 dark:text-blue-100 rounded-full font-medium text-sm">
-              Departmental Overview
-            </span>
+            {[
+              "Role-Based Access",
+              "Real-Time Alerts",
+              "Exportable Reports",
+              "Smart Dashboards",
+              "Real-Time Chat",
+              "Audit Log Tracking",
+              "Notification History",
+              "File Attachments",
+            ].map((chip) => (
+              <span
+                key={chip}
+                className="rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 dark:bg-cyan-900 dark:text-cyan-100"
+              >
+                {chip}
+              </span>
+            ))}
           </div>
-        </div>
+        </section>
       </main>
 
-      {/* Team or Mission Card */}
-      <div className="flex justify-center mt-16">
+      <div className="mt-16 flex justify-center px-6 pb-8">
         <Card />
       </div>
 

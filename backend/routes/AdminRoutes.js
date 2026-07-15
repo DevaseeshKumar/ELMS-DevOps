@@ -1,6 +1,5 @@
 const express = require("express");
 const router = express.Router();
-const HR = require("../models/HR");
 const upload = require("../middleware/uploadMiddleware");
 const {
   createAdmin,
@@ -27,18 +26,28 @@ const {
   removeAdminProfilePicture,
   getAuditLogs,
   deleteAuditLogs,
-
+  deleteLeaveRequestsRange,
+  deleteLeaveById,
 } = require("../controllers/AdminController");
 
-const checkAdminSession = require("../middleware/checkAdminSession");
 const { recordAuditLog } = require("../utils/auditLogger");
+const { authLimiter } = require("../middleware/rateLimiter");
+const {
+  validateAdminCreation,
+  validateEmployeeCreation,
+  validateProfileUpdate,
+  validatePasswordChange,
+  validateLeaveAction
+} = require("../middleware/validation");
+const { authorize } = require("../middleware/auth");
+
 // Admin routes
-router.post("/create", createAdmin);
-router.post("/login", loginAdmin);
-router.post("/forgot-password", forgotPassword);
-router.post("/reset-password/:token", resetPassword);
-router.get("/my-profile", checkAdminSession, getAdminProfile);
-router.put("/my-profile", checkAdminSession, updateAdminProfile);
+router.post("/create", authLimiter, validateAdminCreation, createAdmin);
+router.post("/login", authLimiter, loginAdmin);
+router.post("/forgot-password", authLimiter, forgotPassword);
+router.post("/reset-password/:token", authLimiter, resetPassword);
+router.get("/my-profile", authorize("admin"), getAdminProfile);
+router.put("/my-profile", authorize("admin"), validateProfileUpdate, updateAdminProfile);
 router.post("/logout", async (req, res) => {
   await recordAuditLog(req, {
     eventType: "auth.logout",
@@ -55,41 +64,44 @@ router.post("/logout", async (req, res) => {
   res.json({ message: "Logout successful" });
 });
 // in AdminRoutes.js
-router.get("/me", checkAdminSession, (req, res) => {
+router.get("/me", authorize("admin"), (req, res) => {
   res.json(req.session.admin);
 });
-router.get("/audit-logs", checkAdminSession, getAuditLogs);
-router.post("/audit-logs/delete-range", checkAdminSession, deleteAuditLogs);
-router.put("/change-password", checkAdminSession, changeAdminPassword);
-router.get("/hrs", checkAdminSession, getAllHRs);
+router.get("/audit-logs", authorize("admin"), getAuditLogs);
+router.post("/audit-logs/delete-range", authorize("admin"), deleteAuditLogs);
+router.put("/change-password", authorize("admin"), validatePasswordChange, changeAdminPassword);
+router.get("/hrs", authorize("admin"), getAllHRs);
 
 // HR approval routes
-router.get("/pending-hrs", checkAdminSession, getPendingHRs);
-router.put("/hr-status/:id", checkAdminSession, updateHRApproval);
-
-router.delete("/hr/:id", checkAdminSession, deleteHR);
-router.put("/hr/:id", checkAdminSession, updateHRDetails);
-router.get("/hr/:id", checkAdminSession, getSingleHR);
-router.get("/employees", checkAdminSession, getAllEmployees);
-router.get("/employee/:id", checkAdminSession, getEmployeeById);
-router.put("/employee/:id", checkAdminSession, updateEmployee);
-router.delete("/employee/:id", checkAdminSession, deleteEmployee);
+router.get("/pending-hrs", authorize("admin"), getPendingHRs);
+router.put("/hr-status/:id", authorize("admin"), updateHRApproval);
 
 // Employee management routes
-router.post("/add-employee", checkAdminSession, addEmployee);
+router.delete("/hr/:id", authorize("admin"), deleteHR);
+router.put("/hr/:id", authorize("admin"), updateHRDetails);
+router.get("/hr/:id", authorize("admin"), getSingleHR);
+router.get("/employees", authorize("admin"), getAllEmployees);
+router.get("/employee/:id", authorize("admin"), getEmployeeById);
+router.put("/employee/:id", authorize("admin"), updateEmployee);
+router.delete("/employee/:id", authorize("admin"), deleteEmployee);
 
-router.put("/leave-decision/:leaveId", checkAdminSession, handleLeave);
-router.get("/leaves", checkAdminSession, getAllLeaveRequests);
+// Employee management routes
+router.post("/add-employee", authorize("admin"), validateEmployeeCreation, addEmployee);
+
+router.put("/leave-decision/:leaveId", authorize("admin"), validateLeaveAction, handleLeave);
+router.get("/leaves", authorize("admin"), getAllLeaveRequests);
+router.post("/leaves/delete-range", authorize("admin"), deleteLeaveRequestsRange);
+router.delete("/leaves/:id", authorize("admin"), deleteLeaveById);
 
 router.post(
   "/upload-profile-picture",
-  checkAdminSession,
+  authorize("admin"),
   upload.single("profileImage"),
   uploadAdminProfilePicture
 );
 router.delete(
   "/remove-profile-picture",
-  checkAdminSession,
+  authorize("admin"),
   removeAdminProfilePicture
 );
 

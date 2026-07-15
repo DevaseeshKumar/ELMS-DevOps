@@ -17,33 +17,35 @@ const {
   removeHRProfilePicture,
 } = require("../controllers/HrController");
 
-const checkHRSession = require("../middleware/checkHRSession");
+const { authLimiter } = require("../middleware/rateLimiter");
+const { validateProfileUpdate, validateLeaveAction } = require("../middleware/validation");
+const { authorize } = require("../middleware/auth");
 
 // Public routes
-router.post("/register", registerHR);
-router.post("/login", loginHR);
-router.post("/forgot-password", forgotPasswordHR);
-router.post("/reset-password/:token", resetPasswordHR);
+router.post("/register", authLimiter, registerHR);
+router.post("/login", authLimiter, loginHR);
+router.post("/forgot-password", authLimiter, forgotPasswordHR);
+router.post("/reset-password/:token", authLimiter, resetPasswordHR);
 router.post("/logout", logoutHR);
 
 // Protected HR session routes
-router.get("/profile", checkHRSession, getHRProfile);
-router.put("/profile", checkHRSession, updateHRProfile);
+router.get("/profile", authorize("hr"), getHRProfile);
+router.put("/profile", authorize("hr"), validateProfileUpdate, updateHRProfile);
 
 // Leave request handling
-router.get("/leaves", checkHRSession, getHRLeaveRequests);
-router.put("/leaves/:leaveId", checkHRSession, handleHRLeave);
-router.get("/hr-employees", checkHRSession, hrgetAllEmployees);
+router.get("/leaves", authorize("hr"), getHRLeaveRequests);
+router.put("/leaves/:leaveId", authorize("hr"), validateLeaveAction, handleHRLeave);
+router.get("/hr-employees", authorize("hr"), hrgetAllEmployees);
 
 router.post(
   "/upload-profile-picture",
-  checkHRSession,
+  authorize("hr"),
   upload.single("profileImage"),
   uploadHRProfilePicture
 );
 router.delete(
   "/remove-profile-picture",
-  checkHRSession, // Make sure this correctly sets `req.session.hr`
+  authorize("hr"),
   removeHRProfilePicture
 );
 module.exports = router;

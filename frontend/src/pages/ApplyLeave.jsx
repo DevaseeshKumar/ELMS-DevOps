@@ -7,6 +7,77 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 
+// ─── Public Holidays 2026/2027 ───────────────────────────────────────────────
+const PUBLIC_HOLIDAYS = [
+  // ─── 2026 Indian Gazetted Holidays ───
+  "2026-01-26", // Republic Day
+  "2026-03-04", // Holi
+  "2026-03-20", // Eid al-Fitr
+  "2026-03-27", // Ram Navami
+  "2026-04-01", // Mahavir Jayanti
+  "2026-04-03", // Good Friday
+  "2026-05-01", // Buddha Purnima
+  "2026-05-27", // Eid al-Adha
+  "2026-06-25", // Muharram
+  "2026-08-15", // Independence Day
+  "2026-09-04", // Janmashtami
+  "2026-09-25", // Milad-un-Nabi
+  "2026-10-02", // Gandhi Jayanti
+  "2026-10-20", // Dussehra
+  "2026-11-08", // Diwali
+  "2026-11-24", // Guru Nanak Jayanti
+  "2026-12-25", // Christmas Day
+
+  // ─── 2027 Indian Gazetted Holidays ───
+  "2027-01-26", // Republic Day
+  "2027-03-22", // Holi
+  "2027-03-26", // Good Friday
+  "2027-05-19", // Buddha Purnima
+  "2027-08-15", // Independence Day
+  "2027-09-15", // Milad-un-Nabi
+  "2027-10-02", // Gandhi Jayanti
+  "2027-10-09", // Dussehra
+  "2027-10-29", // Diwali
+  "2027-11-13", // Guru Nanak Jayanti
+  "2027-12-25", // Christmas Day
+];
+
+const calculateDaysDetails = (startDate, endDate) => {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+    return { totalDays: 0, weekends: 0, holidays: 0, workingDays: 0 };
+  }
+
+  let totalDays = 0;
+  let weekends = 0;
+  let holidays = 0;
+  let workingDays = 0;
+
+  let current = new Date(start);
+  while (current <= end) {
+    totalDays++;
+    const day = current.getDay();
+    const dateStr = current.toISOString().slice(0, 10);
+    
+    const isWknd = day === 0 || day === 6;
+    const isHldy = PUBLIC_HOLIDAYS.includes(dateStr);
+
+    if (isWknd) {
+      weekends++;
+    } else if (isHldy) {
+      holidays++;
+    } else {
+      workingDays++;
+    }
+
+    current.setDate(current.getDate() + 1);
+  }
+
+  return { totalDays, weekends, holidays, workingDays };
+};
+
 const ApplyLeave = () => {
   const { employee, loading } = useEmployeeSession();
   const navigate = useNavigate();
@@ -162,6 +233,28 @@ useEffect(() => {
               className="w-full border p-2 rounded"
             />
           </div>
+
+          {form.startDate && form.endDate && (
+            <div className="bg-cyan-50 dark:bg-slate-800 border border-cyan-150 dark:border-slate-700 text-cyan-800 dark:text-cyan-200 text-xs rounded-xl p-4 space-y-1.5 shadow-inner">
+              <p className="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[9px] mb-1">Calculated Days Details:</p>
+              <div className="flex justify-between">
+                <span>Total Days in Range:</span>
+                <span className="font-bold text-slate-700 dark:text-white">{calculateDaysDetails(form.startDate, form.endDate).totalDays}</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Weekends Excluded:</span>
+                <span>{calculateDaysDetails(form.startDate, form.endDate).weekends}</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Public Holidays Excluded:</span>
+                <span>{calculateDaysDetails(form.startDate, form.endDate).holidays}</span>
+              </div>
+              <div className="flex justify-between border-t border-cyan-100 dark:border-slate-700/60 pt-2 font-bold text-xs text-cyan-700 dark:text-cyan-300 mt-1">
+                <span>Actual Requested Leave Days:</span>
+                <span className="text-sm font-extrabold">{calculateDaysDetails(form.startDate, form.endDate).workingDays} day(s)</span>
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>

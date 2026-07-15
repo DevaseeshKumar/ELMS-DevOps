@@ -37,19 +37,21 @@ const Card = () => {
 const StyledWrapper = styled.div`
   .card {
     position: relative;
-    width: 200px;
-    height: 200px;
-    background: lightgrey;
-    border-radius: 30px;
+    width: 220px;
+    height: 220px;
+    background: #1e293b;
+    border-radius: 32px;
     overflow: hidden;
-    box-shadow: rgba(100, 100, 111, 0.2) 0px 7px 29px 0px;
-    transition: all 1s ease-in-out;
+    box-shadow: rgba(0, 0, 0, 0.2) 0px 10px 30px 0px;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .background {
     position: absolute;
     inset: 0;
     background: radial-gradient(circle at 100% 107%, #ff89cc 0%, #9cb8ec 30%, #00ffee 60%, #62c2fe 100%);
+    opacity: 0.9;
   }
 
   .logo {
@@ -57,70 +59,97 @@ const StyledWrapper = styled.div`
     right: 50%;
     bottom: 50%;
     transform: translate(50%, 50%);
-    transition: all 0.6s ease-in-out;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
   }
 
   .logo-text {
-    font-size: 22px;
-    font-weight: 700;
+    font-size: 24px;
+    font-weight: 800;
     color: white;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    letter-spacing: 2px;
+    font-family: 'Outfit', 'Inter', sans-serif;
+    letter-spacing: 3px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   }
 
   .icon {
-    display: inline-block;
-    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: white;
+    transition: all 0.3s ease;
   }
 
   .box {
     position: absolute;
-    padding: 10px;
-    text-align: right;
-    background: rgba(255, 255, 255, 0.389);
-    border-top: 2px solid white;
-    border-right: 1px solid white;
-    border-radius: 10% 13% 42% 0%/10% 12% 75% 0%;
-    box-shadow: rgba(100, 100, 111, 0.364) -7px 7px 29px 0px;
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-top: 2px solid rgba(255, 255, 255, 0.6);
+    border-right: 2px solid rgba(255, 255, 255, 0.6);
+    border-radius: 0 32px 0 0;
+    box-shadow: rgba(0, 0, 0, 0.15) -5px 5px 20px 0px;
     transform-origin: bottom left;
-    transition: all 1s ease-in-out;
+    transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.15);
     z-index: 2;
   }
 
   .box1 {
-    width: 70%;
-    height: 70%;
-    bottom: -70%;
-    left: -70%;
+    width: 75%;
+    height: 75%;
+    bottom: -75%;
+    left: -75%;
+  }
+
+  .box1 .icon {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    font-size: 22px;
   }
 
   .box2 {
-    width: 50%;
-    height: 50%;
-    bottom: -50%;
-    left: -50%;
-    transition-delay: 0.2s;
+    width: 53%;
+    height: 53%;
+    bottom: -53%;
+    left: -53%;
+    transition-delay: 0.1s;
+  }
+
+  .box2 .icon {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    font-size: 20px;
   }
 
   .box3 {
-    width: 30%;
-    height: 30%;
-    bottom: -30%;
-    left: -30%;
-    transition-delay: 0.4s;
+    width: 32%;
+    height: 32%;
+    bottom: -32%;
+    left: -32%;
+    transition-delay: 0.2s;
+  }
+
+  .box3 .icon {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 16px;
   }
 
   .box4 {
-    width: 10%;
-    height: 10%;
-    bottom: -10%;
-    left: -10%;
-    transition-delay: 0.6s;
+    width: 12%;
+    height: 12%;
+    bottom: -12%;
+    left: -12%;
+    transition-delay: 0.3s;
+    background: rgba(255, 255, 255, 0.4);
   }
 
   .card:hover {
-    transform: scale(1.1);
+    transform: translateY(-5px) scale(1.03);
+    box-shadow: rgba(0, 0, 0, 0.3) 0px 20px 40px 0px;
   }
 
   .card:hover .box {
@@ -130,8 +159,17 @@ const StyledWrapper = styled.div`
 
   .card:hover .logo {
     transform: translate(0, 0);
-    bottom: 20px;
-    right: 20px;
+    bottom: 24px;
+    right: 24px;
+  }
+
+  .box:hover {
+    background: rgba(255, 255, 255, 0.45);
+  }
+
+  .box:hover .icon {
+    transform: scale(1.25);
+    color: #0e7490; /* cyan-700 color */
   }
 `;
 

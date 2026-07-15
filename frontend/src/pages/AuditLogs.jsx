@@ -25,6 +25,7 @@ const AuditLogs = () => {
   const [deleteFrom, setDeleteFrom] = useState("");
   const [deleteTo, setDeleteTo] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [expandedLogId, setExpandedLogId] = useState(null);
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -152,58 +153,380 @@ const AuditLogs = () => {
     return `${actorRoleText}${actorEmailText}`;
   };
 
-  const outcomeClass = (value) => {
-    if (value === "success") {
-      return "bg-emerald-100 text-emerald-700";
+  const isFrontendRouteLog = (log) => {
+    return log.eventType === "frontend.route" || Boolean(log.frontendRoute || log.details?.frontendRoute);
+  };
+
+  const getBackendApiCalls = (log) => {
+    const calls = Array.isArray(log.details?.backendApiCalls) ? log.details.backendApiCalls : [];
+    // Handle both old format (strings) and new format (objects)
+    return calls.filter(Boolean).map((call) => {
+      if (typeof call === "string") {
+        return { method: "GET", path: call, statusCode: 200, outcome: "success", timestamp: null };
+      }
+      return call;
+    });
+  };
+
+  const formatRouteName = (route) => {
+    if (!route) return "Unknown page";
+
+    const normalized = route.split("?")[0].trim();
+    const routeMap = {
+      "/": "Home",
+      "/about": "About",
+      "/login": "Login",
+      "/forgot-password": "Forgot Password",
+      "/reset-password": "Reset Password",
+      "/admin/dashboard": "Admin Dashboard",
+      "/admin/hr-approvals": "HR Approvals",
+      "/admin/profile": "Admin Profile",
+      "/admin/audit-logs": "Audit Logs",
+      "/admin/view-hrs": "View HRs",
+      "/admin/manage-employees": "Manage Employees",
+      "/admin/add-employee": "Add Employee",
+      "/hr/register": "HR Register",
+      "/hr/dashboard": "HR Dashboard",
+      "/hr/manage-leaves": "Manage Leaves",
+      "/hr/profile": "HR Profile",
+      "/hr/hr-employees": "HR Employees",
+      "/employee/dashboard": "Employee Dashboard",
+      "/employee/apply-leave": "Apply Leave",
+      "/employee/leave-history": "Leave History",
+      "/employee/my-profile": "Employee Profile",
+      "/employee/update-profile": "Update Profile",
+      "/email-support": "Email Support",
+      "/support": "Support",
+      "/report-bug": "Report Bug",
+      "/help": "Help"
+    };
+
+    if (routeMap[normalized]) return routeMap[normalized];
+
+    if (normalized.startsWith("/admin/")) {
+      const label = normalized.replace("/admin/", "").replace(/-/g, " ");
+      return label.split("/")[0].replace(/\b\w/g, (char) => char.toUpperCase());
     }
 
-    return "bg-rose-100 text-rose-700";
+    if (normalized.startsWith("/hr/")) {
+      const label = normalized.replace("/hr/", "").replace(/-/g, " ");
+      return label.split("/")[0].replace(/\b\w/g, (char) => char.toUpperCase());
+    }
+
+    if (normalized.startsWith("/employee/")) {
+      const label = normalized.replace("/employee/", "").replace(/-/g, " ");
+      return label.split("/")[0].replace(/\b\w/g, (char) => char.toUpperCase());
+    }
+
+    return normalized
+      .split("/")
+      .filter(Boolean)
+      .map((segment) => segment.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()))
+      .join(" > ");
+  };
+
+  const formatApiPath = (path) => {
+    if (!path) return "Unknown request";
+
+    const normalized = path.split("?")[0].trim();
+    const apiMap = {
+      "/api/getemployee": "Get Employee",
+      "/api/getemployees": "Get Employees",
+      "/api/gethr": "Get HR",
+      "/api/gethrs": "Get HRs",
+      "/api/getleaves": "Get Leaves",
+      "/api/addleave": "Add Leave",
+      "/api/updateleave": "Update Leave",
+      "/api/deleteleave": "Delete Leave",
+      "/api/getprofile": "Get Profile",
+      "/api/updateprofile": "Update Profile",
+      "/api/login": "Login",
+      "/api/logout": "Logout",
+      "/api/admin/audit-logs": "Admin Audit Logs",
+      "/api/admin/users": "Admin Users",
+      "/api/admin/leaves": "Admin Leaves"
+    };
+
+    if (apiMap[normalized]) return apiMap[normalized];
+
+    const cleaned = normalized.replace(/^\/api\/?/, "").replace(/^admin\/?/, "Admin ");
+    const parts = cleaned.split("/").filter(Boolean);
+
+    if (!parts.length) return "API Request";
+
+    return parts
+      .map((segment) => segment.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()))
+      .join(" / ");
+  };
+
+  const toggleLogDetails = (logId) => {
+    setExpandedLogId((current) => (current === logId ? null : logId));
+  };
+
+  const methodBadge = (method) => {
+    const styles = {
+      GET: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
+      POST: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+      PUT: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+      PATCH: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
+      DELETE: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
+    };
+    return styles[method] || "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300";
+  };
+
+  const outcomeClass = (value) => {
+    if (value === "success") {
+      return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300";
+    }
+    return "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300";
+  };
+
+  const eventTypeBadge = (type) => {
+    const styles = {
+      "frontend.route": "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300",
+      "request": "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300",
+      "auth.login": "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
+      "auth.logout": "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+      "audit.delete": "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
+    };
+    return styles[type] || "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300";
   };
 
   let tableContent = (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-slate-200">
-        <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+        <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
           <tr>
+            <th className="px-5 py-3 w-8"></th>
             <th className="px-5 py-3">Time</th>
             <th className="px-5 py-3">Type</th>
-            <th className="px-5 py-3">Action</th>
+            <th className="px-5 py-3">Page / Action</th>
             <th className="px-5 py-3">Actor</th>
-            <th className="px-5 py-3">Path</th>
+            <th className="px-5 py-3">API Calls</th>
             <th className="px-5 py-3">Status</th>
             <th className="px-5 py-3">IP</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
-          {logs.map((log) => (
-            <tr key={log._id} className="hover:bg-slate-50/70">
-              <td className="px-5 py-4 text-sm text-slate-600 whitespace-nowrap">
-                {new Date(log.createdAt).toLocaleString()}
-              </td>
-              <td className="px-5 py-4 text-sm font-medium text-slate-900 whitespace-nowrap">{log.eventType}</td>
-              <td className="px-5 py-4 text-sm text-slate-700">{log.action}</td>
-              <td className="px-5 py-4 text-sm text-slate-700 whitespace-nowrap">
-                <div className="font-medium">{log.actorName || "Anonymous"}</div>
-                <div className="text-xs text-slate-500">{formatActorRole(log)}</div>
-              </td>
-              <td className="px-5 py-4 text-sm text-slate-700 whitespace-nowrap">{log.path}</td>
-              <td className="px-5 py-4 text-sm whitespace-nowrap">
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${outcomeClass(log.outcome)}`}>
-                  {log.outcome} {log.statusCode}
-                </span>
-              </td>
-              <td className="px-5 py-4 text-sm text-slate-500 whitespace-nowrap">{log.ipAddress || "-"}</td>
-            </tr>
-          ))}
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
+          {logs.map((log) => {
+            const isRoute = isFrontendRouteLog(log);
+            const apiCalls = getBackendApiCalls(log);
+            const hasApiCalls = apiCalls.length > 0;
+            const isExpanded = expandedLogId === log._id;
+            const route = log.frontendRoute || log.details?.frontendRoute || log.path || "-";
+            const device = log.deviceInfo || log.details?.deviceInfo;
+
+            return (
+              <React.Fragment key={log._id}>
+                {/* --- Primary row --- */}
+                <tr
+                  className={`transition-colors duration-150 ${
+                    isExpanded
+                      ? "bg-indigo-50/60 dark:bg-indigo-950/20"
+                      : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                  } ${hasApiCalls ? "cursor-pointer" : ""}`}
+                  onClick={() => hasApiCalls && toggleLogDetails(log._id)}
+                >
+                  {/* Expand chevron */}
+                  <td className="px-3 py-4 text-center">
+                    {hasApiCalls ? (
+                      <span
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full transition-all duration-200 ${
+                          isExpanded
+                            ? "bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300 rotate-90"
+                            : "bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-500"
+                        }`}
+                        style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s ease" }}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                          <path d="M4.5 2.5L8 6L4.5 9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center justify-center w-6 h-6 text-slate-300 dark:text-slate-600">
+                        <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor">
+                          <circle cx="4" cy="4" r="3" />
+                        </svg>
+                      </span>
+                    )}
+                  </td>
+
+                  {/* Time */}
+                  <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    {new Date(log.createdAt).toLocaleString()}
+                  </td>
+
+                  {/* Event Type */}
+                  <td className="px-5 py-4 text-sm whitespace-nowrap">
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${eventTypeBadge(log.eventType)}`}>
+                      {log.eventType === "frontend.route" ? "Page Visit" : log.eventType}
+                    </span>
+                  </td>
+
+                  {/* Page / Action */}
+                  <td className="px-5 py-4 text-sm text-slate-700 dark:text-slate-300 max-w-[360px]">
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      {isRoute ? formatRouteName(route) : log.action || formatApiPath(log.path)}
+                    </div>
+                    {isRoute && (
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-500 font-mono">
+                        {route}
+                      </div>
+                    )}
+                    {device && (device.device || device.browser || device.os) && (
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                          <line x1="8" y1="21" x2="16" y2="21" />
+                          <line x1="12" y1="17" x2="12" y2="21" />
+                        </svg>
+                        {[device.device, device.browser, device.os].filter(Boolean).join(" • ")}
+                      </div>
+                    )}
+                  </td>
+
+                  {/* Actor */}
+                  <td className="px-5 py-4 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    <div className="font-medium">{log.actorName || "Anonymous"}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-500">{formatActorRole(log)}</div>
+                  </td>
+
+                  {/* API Calls count */}
+                  <td className="px-5 py-4 text-sm whitespace-nowrap">
+                    {hasApiCalls ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-700/40">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                        </svg>
+                        {apiCalls.length} request{apiCalls.length === 1 ? "" : "s"}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                    )}
+                  </td>
+
+                  {/* Status */}
+                  <td className="px-5 py-4 text-sm whitespace-nowrap">
+                    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${outcomeClass(log.outcome)}`}>
+                      {log.outcome} {log.statusCode}
+                    </span>
+                  </td>
+
+                  {/* IP */}
+                  <td className="px-5 py-4 text-sm text-slate-500 dark:text-slate-500 whitespace-nowrap">{log.ipAddress || "-"}</td>
+                </tr>
+
+                {/* --- Expanded dropdown: Backend API Calls --- */}
+                {isExpanded && hasApiCalls && (
+                  <tr className="bg-slate-50/80 dark:bg-slate-800/40">
+                    <td colSpan="8" className="px-0 py-0">
+                      <div
+                        className="overflow-hidden"
+                        style={{
+                          animation: "slideDown 0.25s ease-out forwards",
+                        }}
+                      >
+                        <div className="mx-5 my-4">
+                          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm overflow-hidden">
+                            {/* Dropdown header */}
+                            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80">
+                              <div className="flex items-center gap-2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-indigo-500">
+                                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                                  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                                  <line x1="12" y1="22.08" x2="12" y2="12" />
+                                </svg>
+                                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                  Backend API Calls
+                                </span>
+                              </div>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                {apiCalls.length} call{apiCalls.length === 1 ? "" : "s"} during this page visit
+                              </span>
+                            </div>
+
+                            {/* API calls sub-table wrapper for scrollability */}
+                            <div className="max-h-72 overflow-y-auto">
+                              <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">
+                                <thead className="text-left text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-800/80 sticky top-0 z-10">
+                                  <tr>
+                                    <th className="px-4 py-2.5">Method</th>
+                                    <th className="px-4 py-2.5">Endpoint</th>
+                                    <th className="px-4 py-2.5">Status</th>
+                                    <th className="px-4 py-2.5">Outcome</th>
+                                    <th className="px-4 py-2.5">Time</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-50 dark:divide-slate-700/30">
+                                  {apiCalls.map((call, idx) => (
+                                    <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/20 transition-colors duration-100">
+                                      <td className="px-4 py-2.5">
+                                        <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${methodBadge(call.method)}`}>
+                                          {call.method}
+                                        </span>
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                                          {formatApiPath(call.path)}
+                                        </div>
+                                        <div className="text-xs text-slate-400 dark:text-slate-500 font-mono mt-0.5">
+                                          {call.path}
+                                        </div>
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                          call.statusCode >= 400
+                                            ? "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+                                            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                        }`}>
+                                          {call.statusCode || "—"}
+                                        </span>
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${outcomeClass(call.outcome)}`}>
+                                          {call.outcome || "—"}
+                                        </span>
+                                      </td>
+                                      <td className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                        {call.timestamp ? new Date(call.timestamp).toLocaleTimeString() : "—"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            );
+          })}
         </tbody>
       </table>
+
+      {/* Slide-down animation keyframe */}
+      <style>{`
+        @keyframes slideDown {
+          from {
+            max-height: 0;
+            opacity: 0;
+          }
+          to {
+            max-height: 600px;
+            opacity: 1;
+          }
+        }
+      `}</style>
     </div>
   );
 
   if (isLoading) {
-    tableContent = <div className="p-8 text-center text-slate-500">Loading logs...</div>;
+    tableContent = <div className="p-8 text-center text-slate-500 dark:text-slate-400">Loading logs...</div>;
   } else if (logs.length === 0) {
-    tableContent = <div className="p-8 text-center text-slate-500">No audit logs found.</div>;
+    tableContent = <div className="p-8 text-center text-slate-500 dark:text-slate-400">No audit logs found.</div>;
   }
 
   if (loading) {
@@ -229,7 +552,7 @@ const AuditLogs = () => {
           <div>
             <p className="text-sm uppercase tracking-[0.2em] text-indigo-600 dark:text-blue-400 font-semibold">Security trail</p>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Audit Logs</h1>
-            <p className="text-slate-600 dark:text-slate-400 mt-2">All backend events captured across admin, HR, employee, and guest actions.</p>
+            <p className="text-slate-600 dark:text-slate-400 mt-2">Frontend page visits with their backend API calls grouped together.</p>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
@@ -269,7 +592,7 @@ const AuditLogs = () => {
             />
           </div>
           <div>
-            <label htmlFor="audit-role" className="block text-sm font-medium text-slate-700 mb-2">Role</label>
+            <label htmlFor="audit-role" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Role</label>
             <select
               id="audit-role"
               value={actorRole}
@@ -287,7 +610,7 @@ const AuditLogs = () => {
             </select>
           </div>
           <div>
-            <label htmlFor="audit-event-type" className="block text-sm font-medium text-slate-700 mb-2">Event type</label>
+            <label htmlFor="audit-event-type" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Event type</label>
             <select
               id="audit-event-type"
               value={eventType}
@@ -298,6 +621,7 @@ const AuditLogs = () => {
               className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">All event types</option>
+              <option value="frontend.route">Page Visit</option>
               <option value="request">Request</option>
               <option value="auth.login">Login</option>
               <option value="auth.logout">Logout</option>
@@ -305,7 +629,7 @@ const AuditLogs = () => {
             </select>
           </div>
           <div>
-            <label htmlFor="audit-outcome" className="block text-sm font-medium text-slate-700 mb-2">Outcome</label>
+            <label htmlFor="audit-outcome" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Outcome</label>
             <select
               id="audit-outcome"
               value={outcome}
@@ -330,23 +654,23 @@ const AuditLogs = () => {
 
         <form onSubmit={handleDeleteRange} className="grid grid-cols-1 lg:grid-cols-5 gap-3 bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 rounded-2xl p-4 shadow-sm mb-6">
           <div className="lg:col-span-2">
-            <label htmlFor="audit-delete-from" className="block text-sm font-medium text-slate-700 mb-2">Delete from</label>
+            <label htmlFor="audit-delete-from" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Delete from</label>
             <input
               id="audit-delete-from"
               type="datetime-local"
               value={deleteFrom}
               onChange={(e) => setDeleteFrom(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500"
             />
           </div>
           <div className="lg:col-span-2">
-            <label htmlFor="audit-delete-to" className="block text-sm font-medium text-slate-700 mb-2">Delete to</label>
+            <label htmlFor="audit-delete-to" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Delete to</label>
             <input
               id="audit-delete-to"
               type="datetime-local"
               value={deleteTo}
               onChange={(e) => setDeleteTo(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500"
             />
           </div>
           <div className="lg:col-span-1 flex items-end">

@@ -19,6 +19,121 @@ import Footer from "../components/Footer";
 
 const COLORS = ["#0088FE", "#FF8042", "#00C49F"];
 
+// ─── Public Holidays 2026/2027 ───────────────────────────────────────────────
+const PUBLIC_HOLIDAYS = [
+  // ─── 2026 Indian Gazetted Holidays ───
+  "2026-01-26", // Republic Day
+  "2026-03-04", // Holi
+  "2026-03-20", // Eid al-Fitr
+  "2026-03-27", // Ram Navami
+  "2026-04-01", // Mahavir Jayanti
+  "2026-04-03", // Good Friday
+  "2026-05-01", // Buddha Purnima
+  "2026-05-27", // Eid al-Adha
+  "2026-06-25", // Muharram
+  "2026-08-15", // Independence Day
+  "2026-09-04", // Janmashtami
+  "2026-09-25", // Milad-un-Nabi
+  "2026-10-02", // Gandhi Jayanti
+  "2026-10-20", // Dussehra
+  "2026-11-08", // Diwali
+  "2026-11-24", // Guru Nanak Jayanti
+  "2026-12-25", // Christmas Day
+
+  // ─── 2027 Indian Gazetted Holidays ───
+  "2027-01-26", // Republic Day
+  "2027-03-22", // Holi
+  "2027-03-26", // Good Friday
+  "2027-05-19", // Buddha Purnima
+  "2027-08-15", // Independence Day
+  "2027-09-15", // Milad-un-Nabi
+  "2027-10-02", // Gandhi Jayanti
+  "2027-10-09", // Dussehra
+  "2027-10-29", // Diwali
+  "2027-11-13", // Guru Nanak Jayanti
+  "2027-12-25", // Christmas Day
+];
+
+const isWeekend = (date) => {
+  const day = date.getDay();
+  return day === 0 || day === 6; // Sunday = 0, Saturday = 6
+};
+
+const isHoliday = (dateStr) => {
+  return PUBLIC_HOLIDAYS.includes(dateStr);
+};
+
+// ─── Premium circular progress indicator component ──────────────────────────
+const CircularProgress = ({ taken, total, title, colorTheme }) => {
+  const remaining = Math.max(0, total - taken);
+  const percentage = Math.min(100, Math.max(0, (taken / total) * 100));
+  
+  const radius = 35;
+  const strokeWidth = 6;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+  
+  const colors = {
+    cyan: {
+      stroke: "stroke-cyan-500",
+      track: "stroke-slate-100 dark:stroke-slate-700/60",
+      text: "text-cyan-600 dark:text-cyan-400",
+      bg: "bg-cyan-50/50 dark:bg-cyan-950/20",
+      border: "border-cyan-100/80 dark:border-cyan-900/40"
+    },
+    emerald: {
+      stroke: "stroke-emerald-500",
+      track: "stroke-slate-100 dark:stroke-slate-700/60",
+      text: "text-emerald-600 dark:text-emerald-400",
+      bg: "bg-emerald-50/50 dark:bg-emerald-950/20",
+      border: "border-emerald-100/80 dark:border-emerald-900/40"
+    },
+    purple: {
+      stroke: "stroke-purple-500",
+      track: "stroke-slate-100 dark:stroke-slate-700/60",
+      text: "text-purple-600 dark:text-purple-400",
+      bg: "bg-purple-50/50 dark:bg-purple-950/20",
+      border: "border-purple-100/80 dark:border-purple-900/40"
+    }
+  };
+
+  const theme = colors[colorTheme] || colors.cyan;
+
+  return (
+    <div className={`flex flex-col items-center p-5 rounded-2xl border ${theme.border} ${theme.bg} backdrop-blur-sm transition-all hover:scale-[1.02] hover:shadow-md`}>
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3">{title}</h3>
+      <div className="relative w-24 h-24 flex items-center justify-center">
+        <svg className="w-full h-full transform -rotate-90">
+          <circle
+            cx="48"
+            cy="48"
+            r={radius}
+            className={`${theme.track} fill-none`}
+            strokeWidth={strokeWidth}
+          />
+          <circle
+            cx="48"
+            cy="48"
+            r={radius}
+            className={`${theme.stroke} fill-none transition-all duration-700 ease-out`}
+            strokeWidth={strokeWidth}
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+          />
+        </svg>
+        <div className="absolute text-center">
+          <span className="text-xl font-extrabold text-slate-800 dark:text-white">{remaining}</span>
+          <p className="text-[9px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-semibold">Left</p>
+        </div>
+      </div>
+      <div className="mt-3 text-xs text-slate-500 dark:text-slate-400 font-medium">
+        <span>{taken} / {total} days taken</span>
+      </div>
+    </div>
+  );
+};
+
 const EmployeeDashboard = () => {
   const { employee, loading } = useEmployeeSession();
   const navigate = useNavigate();
@@ -50,6 +165,7 @@ const EmployeeDashboard = () => {
   const handleLogout = async () => {
     try {
       await axios.post((import.meta.env.VITE_API_BASE_URL) + "/api/employee/logout", {}, { withCredentials: true });
+      localStorage.clear();
       navigate("/login");
     } catch (err) {
       console.error("Logout failed", err);
@@ -74,7 +190,10 @@ const EmployeeDashboard = () => {
           let current = new Date(start);
           const last = new Date(end);
           while (current <= last) {
-            dates.push(current.toISOString().slice(0, 10));
+            const dateStr = current.toISOString().slice(0, 10);
+            if (!isWeekend(current) && !isHoliday(dateStr)) {
+              dates.push(dateStr);
+            }
             current.setDate(current.getDate() + 1);
           }
           return dates;
@@ -249,32 +368,14 @@ const EmployeeDashboard = () => {
           </ResponsiveContainer>
         </div>
 
-        {/* Progress Bars */}
-        <div className="bg-white shadow rounded p-4">
-          <h2 className="text-md font-semibold mb-2">Leave Usage Progress</h2>
-          {[
-            { type: "Earned", taken: leaveStats.earnedTaken, total: maxEarned },
-            { type: "Sick", taken: leaveStats.sickTaken, total: maxSick },
-            { type: "Casual", taken: leaveStats.casualTaken, total: maxCasual },
-          ].map((leave, idx) => {
-            const percent = Math.min(100, (leave.taken / leave.total) * 100);
-            const progressColor = getProgressColor(leave.taken, leave.total);
-
-            return (
-              <div key={idx} className="mb-3">
-                <div className="flex justify-between mb-1 text-sm">
-                  <span>{leave.type} Leave</span>
-                  <span>{leave.taken} / {leave.total}</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-3">
-                  <div
-                    className={`${progressColor} h-3 rounded-full`}
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+        {/* Premium Leave Balance circular progress cards */}
+        <div className="bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 shadow rounded-2xl p-6 mb-6">
+          <h2 className="text-md font-bold text-slate-800 dark:text-white mb-6">Leave Balance Status (Doughnut Progress)</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <CircularProgress taken={leaveStats.earnedTaken} total={maxEarned} title="Earned Leave" colorTheme="cyan" />
+            <CircularProgress taken={leaveStats.sickTaken} total={maxSick} title="Sick Leave" colorTheme="purple" />
+            <CircularProgress taken={leaveStats.casualTaken} total={maxCasual} title="Casual Leave" colorTheme="emerald" />
+          </div>
         </div>
       </div>
       <Footer />

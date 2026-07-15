@@ -9,20 +9,24 @@ import Footer from "../components/Footer";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable"; // import the default export
-
+import autoTable from "jspdf-autotable";
 
 const HRManageLeaves = () => {
   const { hr, loading } = useHRSession();
   const navigate = useNavigate();
 
   const [leaves, setLeaves] = useState([]);
-  const [searchQuery, setSearchQuery] = useState("");
   const [rejectingLeaveId, setRejectingLeaveId] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [leavesByEmployee, setLeavesByEmployee] = useState({});
   const [approvingLeaveId, setApprovingLeaveId] = useState(null);
   const [rejectingNowId, setRejectingNowId] = useState(null);
+
+  // Filters State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterDepartment, setFilterDepartment] = useState("");
+  const [isLoadingData, setIsLoadingData] = useState(true);
 
   useEffect(() => {
     if (!loading && !hr) {
@@ -32,8 +36,10 @@ const HRManageLeaves = () => {
   }, [hr, loading, navigate]);
 
   useEffect(() => {
-    if (hr) fetchLeaves();
-  }, [hr]);
+    if (hr) {
+      fetchLeaves();
+    }
+  }, [hr, searchQuery, filterStatus, filterDepartment]);
 
   const getDatesInRange = (start, end) => {
     const dates = [];
@@ -47,9 +53,16 @@ const HRManageLeaves = () => {
   };
 
   const fetchLeaves = async () => {
+    setIsLoadingData(true);
     try {
+      const params = {};
+      if (searchQuery) params.search = searchQuery;
+      if (filterStatus) params.status = filterStatus;
+      if (filterDepartment) params.department = filterDepartment;
+
       const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/hr/leaves", {
         withCredentials: true,
+        params,
       });
 
       const sortedLeaves = res.data.sort((a, b) => {
@@ -91,6 +104,8 @@ const HRManageLeaves = () => {
       setLeavesByEmployee(empMap);
     } catch (err) {
       toast.error("Failed to fetch leaves.");
+    } finally {
+      setIsLoadingData(false);
     }
   };
 
@@ -141,18 +156,8 @@ const HRManageLeaves = () => {
     }
   };
 
-  const filteredLeaves = leaves.filter((leave) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      leave.employee?.username?.toLowerCase().includes(query) ||
-      leave.employee?.employeeId?.toLowerCase().includes(query) ||
-      leave.leaveType?.toLowerCase().includes(query) ||
-      leave.status?.toLowerCase().includes(query)
-    );
-  });
-
   const exportToExcel = () => {
-    const data = filteredLeaves.map((leave) => ({
+    const data = leaves.map((leave) => ({
       Employee: leave.employee?.username,
       ID: leave.employee?.employeeId,
       Type: leave.leaveType,
@@ -172,25 +177,24 @@ const HRManageLeaves = () => {
   };
 
   const exportToPDF = () => {
-  const doc = new jsPDF();
-  const tableData = filteredLeaves.map((leave) => [
-    leave.employee?.username,
-    leave.employee?.employeeId,
-    leave.leaveType,
-    leave.status,
-    leave.reason || "N/A",
-    new Date(leave.startDate).toLocaleDateString(),
-    new Date(leave.endDate).toLocaleDateString(),
-  ]);
+    const doc = new jsPDF();
+    const tableData = leaves.map((leave) => [
+      leave.employee?.username,
+      leave.employee?.employeeId,
+      leave.leaveType,
+      leave.status,
+      leave.reason || "N/A",
+      new Date(leave.startDate).toLocaleDateString(),
+      new Date(leave.endDate).toLocaleDateString(),
+    ]);
 
-  autoTable(doc, {
-    head: [["Name", "ID", "Type", "Status", "Reason", "Start", "End"]],
-    body: tableData,
-  });
+    autoTable(doc, {
+      head: [["Name", "ID", "Type", "Status", "Reason", "Start", "End"]],
+      body: tableData,
+    });
 
-  doc.save("LeaveRequests.pdf");
-};
-
+    doc.save("LeaveRequests.pdf");
+  };
 
   if (loading) return <p className="p-6">Loading...</p>;
   if (!hr) return null;
@@ -200,31 +204,69 @@ const HRManageLeaves = () => {
       <HRNavbar />
       <ToastContainer />
       <div className="p-6 max-w-7xl mx-auto">
-        <h2 className="text-2xl font-bold mb-6 text-center text-indigo-700">Manage Leave Requests</h2>
+        <h2 className="text-2xl font-bold mb-6 text-center text-indigo-700 dark:text-cyan-400">Manage Leave Requests</h2>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 gap-4">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, ID, status, or type..."
-            className="w-full sm:w-1/2 border rounded p-2"
-          />
+        {/* Search and Filters */}
+        <div className="flex flex-wrap items-center justify-between mb-6 gap-4">
+          <div className="flex flex-wrap gap-3 flex-1">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by name, ID, status, or type..."
+              className="flex-1 min-w-[240px] border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white"
+            />
+            
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white text-sm"
+            >
+              <option value="">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+
+            <select
+              value={filterDepartment}
+              onChange={(e) => setFilterDepartment(e.target.value)}
+              className="border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white text-sm"
+            >
+              <option value="">All Departments</option>
+              <option value="CSE">CSE</option>
+              <option value="ECE">ECE</option>
+              <option value="EEE">EEE</option>
+              <option value="MECH">MECH</option>
+              <option value="CIVIL">CIVIL</option>
+              <option value="IT">IT</option>
+              <option value="HR">HR</option>
+              <option value="Finance">Finance</option>
+              <option value="Marketing">Marketing</option>
+            </select>
+          </div>
+          
           <div className="flex gap-2">
-            <button onClick={exportToExcel} className="bg-green-500 text-white px-4 py-1 rounded hover:bg-green-600">
+            <button onClick={exportToExcel} className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 font-medium text-sm transition">
               Export Excel
             </button>
-            <button onClick={exportToPDF} className="bg-red-500 text-white px-4 py-1 rounded hover:bg-red-600">
+            <button onClick={exportToPDF} className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 font-medium text-sm transition">
               Export PDF
             </button>
           </div>
         </div>
 
-        {filteredLeaves.length === 0 ? (
-          <p className="text-center text-gray-600">No leave requests match your search.</p>
+        {isLoadingData ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-white dark:bg-cyan-950/60 h-48 rounded-lg border border-slate-200 dark:border-cyan-800" />
+            ))}
+          </div>
+        ) : leaves.length === 0 ? (
+          <p className="text-center text-gray-600 dark:text-cyan-200">No leave requests match your search.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredLeaves.map((leave) => {
+            {leaves.map((leave) => {
               const empLeaves = leavesByEmployee[leave.employee?._id] || {
                 earnedDays: new Set(),
                 sickDays: new Set(),
@@ -234,12 +276,12 @@ const HRManageLeaves = () => {
               return (
                 <div
                   key={leave._id}
-                  className="bg-white rounded-lg shadow-lg p-5 space-y-3 border hover:shadow-2xl transition"
+                  className="bg-white dark:bg-cyan-950/60 rounded-lg shadow-lg p-5 space-y-3 border border-slate-200 dark:border-cyan-800 hover:shadow-2xl transition text-slate-800 dark:text-white"
                 >
-                  <div className="text-lg font-semibold text-gray-800">
+                  <div className="text-lg font-semibold">
                     {leave.employee?.username} ({leave.employee?.employeeId})
                   </div>
-                  <div className="text-sm text-gray-600">
+                  <div className="text-sm text-slate-500 dark:text-cyan-300">
                     {new Date(leave.startDate).toLocaleDateString()} -{" "}
                     {new Date(leave.endDate).toLocaleDateString()}
                   </div>
@@ -261,7 +303,7 @@ const HRManageLeaves = () => {
                       disabled={leave.status !== "Pending" || approvingLeaveId === leave._id}
                       onClick={() => handleApprove(leave._id)}
                       className={`flex-1 px-3 py-1 text-white rounded ${
-                        leave.status !== "Pending" ? "bg-gray-400" : "bg-green-600 hover:bg-green-700"
+                        leave.status !== "Pending" ? "bg-gray-400 cursor-not-allowed" : "bg-green-600 hover:bg-green-700"
                       } flex items-center justify-center`}
                     >
                       {approvingLeaveId === leave._id ? (
@@ -272,13 +314,17 @@ const HRManageLeaves = () => {
                     </button>
 
                     <button
-                      disabled={leave.status !== "Pending"}
+                      disabled={leave.status !== "Pending" || rejectingNowId === leave._id}
                       onClick={() => setRejectingLeaveId(leave._id)}
                       className={`flex-1 px-3 py-1 text-white rounded ${
-                        leave.status !== "Pending" ? "bg-gray-400" : "bg-red-600 hover:bg-red-700"
-                      }`}
+                        leave.status !== "Pending" ? "bg-gray-400 cursor-not-allowed" : "bg-red-600 hover:bg-red-700"
+                      } flex items-center justify-center`}
                     >
-                      Reject
+                      {rejectingNowId === leave._id ? (
+                        <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></span>
+                      ) : (
+                        "Reject"
+                      )}
                     </button>
                   </div>
                 </div>
@@ -330,4 +376,3 @@ const HRManageLeaves = () => {
 };
 
 export default HRManageLeaves;
-

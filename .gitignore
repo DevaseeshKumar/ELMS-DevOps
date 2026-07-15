@@ -1,17 +1,49 @@
-# Node modules
+# ─── Dependencies ─────────────────────────────────────────────────────────────
 node_modules/
 
-# Logs
-logs
-*.log
-
-# dotenv
+# ─── Environment variables ────────────────────────────────────────────────────
 .env
+.env.*
+!.env.example
 
-# Build
+# ─── Build output ─────────────────────────────────────────────────────────────
 dist/
+dist-ssr/
 build/
 
-# OS files
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ─── Runtime / uploaded files ─────────────────────────────────────────────────
+backend/uploads/profile-pictures/*
+backend/uploads/message-files/*
+# Keep the folders themselves tracked (via .gitkeep)
+!backend/uploads/profile-pictures/.gitkeep
+!backend/uploads/message-files/.gitkeep
+
+# ─── Winston audit files inside logs/ ─────────────────────────────────────────
+backend/logs/*.log
+backend/logs/*-audit.json
+
+# ─── OS artifacts ─────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+
+# ─── Editor / IDE ─────────────────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ─── Vite / misc ──────────────────────────────────────────────────────────────
+*.local

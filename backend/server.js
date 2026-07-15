@@ -4,9 +4,14 @@ const cors = require("cors");
 require("dotenv").config();
 const logger = require("./utils/logger");
 
+if (!process.env.JWT_SECRET) {
+  logger.error("FATAL ERROR: JWT_SECRET is not defined in the environment.");
+  process.exit(1);
+}
+
 const app = express();
 app.disable('etag'); // Prevent 304 (Not Modified) status codes by disabling ETags caching
-const { auditMiddleware } = require("./utils/auditLogger");
+const { auditMiddleware, trackRouteVisit } = require("./utils/auditLogger");
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -36,6 +41,10 @@ app.use((req, res, next) => {
 });
 
 app.use(auditMiddleware);
+
+const { apiLimiter } = require("./middleware/rateLimiter");
+app.use("/api", apiLimiter);
+
 const path = require("path");
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
@@ -49,11 +58,28 @@ const adminRoutes = require('./routes/AdminRoutes');
 const hrRoutes = require('./routes/HrRoutes');
 const employeeRoutes = require('./routes/EmployeeRoutes');
 const contactRoutes = require("./routes/contactRoutes");
+const authRoutes = require("./routes/authRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const messageRoutes = require("./routes/messageRoutes");
+
+app.post("/api/audit/route-visit", async (req, res) => {
+  try {
+    const route = req.body?.route || req.headers["x-frontend-route"] || "/";
+    await trackRouteVisit(req, route);
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Route visit endpoint failed:", err.message);
+    res.status(500).json({ message: "Failed to record route visit" });
+  }
+});
 
 app.use('/api/admin', adminRoutes);
 app.use('/api/hr', hrRoutes);
 app.use("/api/employee", employeeRoutes);
 app.use("/api/contact", contactRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/messages", messageRoutes);
 // app.get("/", (req, res) => {
 //   res.sendFile(path.join(__dirname, "loader.html"));
 // });

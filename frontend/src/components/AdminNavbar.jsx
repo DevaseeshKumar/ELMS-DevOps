@@ -14,6 +14,8 @@ import {
   FaMoon,
   FaUser,
   FaSignOutAlt,
+  FaBell,
+  FaEnvelope,
 } from "react-icons/fa";
 
 const AdminNavbar = () => {
@@ -23,18 +25,90 @@ const AdminNavbar = () => {
   const [admin, setAdmin] = useState(null);
   const [expanded, setExpanded] = useState(window.innerWidth >= 1024);
 
+  // Notification and badge counts state
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [pendingLeavesCount, setPendingLeavesCount] = useState(0);
+  const [pendingHRsCount, setPendingHRsCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const dropdownRef = useRef(null);
+
+  const fetchAdmin = async () => {
+    try {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/admin/my-profile", {
+        credentials: "include",
+      });
+      if (res.ok) setAdmin(await res.json());
+    } catch (err) {
+      console.error("Fetch admin error:", err);
+    }
+  };
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/notifications", {
+        credentials: "include",
+      });
+      if (res.ok) {
+        setNotifications(await res.json());
+      }
+    } catch (err) {
+      console.error("Fetch notifications error:", err);
+    }
+  };
+
+  const fetchBadgeCounts = async () => {
+    try {
+      const leavesRes = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/admin/leaves?status=Pending", {
+        credentials: "include",
+      });
+      if (leavesRes.ok) {
+        const data = await leavesRes.json();
+        setPendingLeavesCount(data.length);
+      }
+
+      const hrRes = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/admin/pending-hrs", {
+        credentials: "include",
+      });
+      if (hrRes.ok) {
+        const data = await hrRes.json();
+        setPendingHRsCount(data.length);
+      }
+
+      const messagesRes = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/messages/unread-count", {
+        credentials: "include",
+      });
+      if (messagesRes.ok) {
+        const data = await messagesRes.json();
+        setUnreadMessagesCount(data.count);
+      }
+    } catch (err) {
+      console.error("Failed to load badge counts:", err);
+    }
+  };
+
   useEffect(() => {
-    const fetchAdmin = async () => {
-      try {
-        const res = await fetch((import.meta.env.VITE_API_BASE_URL) + "/api/admin/my-profile", {
-          credentials: "include",
-        });
-        if (res.ok) setAdmin(await res.json());
-      } catch (err) {
-        console.error("Fetch admin error:", err);
+    fetchAdmin();
+    fetchNotifications();
+    fetchBadgeCounts();
+
+    // Poll for notifications and badge updates every 15 seconds
+    const interval = setInterval(() => {
+      fetchNotifications();
+      fetchBadgeCounts();
+    }, 15000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowNotifDropdown(false);
       }
     };
-    fetchAdmin();
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   useEffect(() => {
@@ -69,13 +143,43 @@ const AdminNavbar = () => {
     }
   };
 
+  const handleMarkAsRead = async (id) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/${id}/read`, {
+        method: "PUT",
+        credentials: "include",
+      });
+      if (res.ok) {
+        setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleClearAll = async () => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/clear-all`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (res.ok) {
+        // Remove all from dropdown — they'll live in history
+        setNotifications([]);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const navItems = [
     { label: "Dashboard", icon: <FaTachometerAlt />, path: "/admin/dashboard" },
     { label: "Manage HR", icon: <FaUserShield />, path: "/admin/view-hrs" },
     { label: "Manage Employees", icon: <FaUsers />, path: "/admin/manage-employees" },
-    { label: "Approve HR", icon: <FaClipboardList />, path: "/admin/hr-approvals" },
+    { label: "Approve HR", icon: <FaClipboardList />, path: "/admin/hr-approvals", badge: pendingHRsCount },
     { label: "Add Employee", icon: <FaUserPlus />, path: "/admin/add-employee" },
-    { label: "Leaves", icon: <FaClipboardList />, path: "/admin/leave-decision/leaveId" },
+    { label: "Leaves", icon: <FaClipboardList />, path: "/admin/leave-decision/leaveId", badge: pendingLeavesCount },
+    { label: "Messages", icon: <FaEnvelope />, path: "/messages", badge: unreadMessagesCount },
     { label: "Audit Logs", icon: <FaHistory />, path: "/admin/audit-logs" },
     { label: "Profile", icon: <FaUser />, path: "/admin/profile" },
   ];
@@ -136,7 +240,7 @@ const AdminNavbar = () => {
                   if (window.innerWidth < 1024) setExpanded(false);
                 }}
                 title={!expanded ? item.label : undefined}
-                className={`flex items-center rounded-lg py-2.5 text-sm font-medium transition ${
+                className={`flex items-center rounded-lg py-2.5 text-sm font-medium transition relative ${
                   expanded ? "gap-3 px-3" : "gap-3 px-3 lg:justify-center lg:px-0"
                 } ${
                   isActive(item.path)
@@ -145,7 +249,12 @@ const AdminNavbar = () => {
                 }`}
               >
                 <span className="text-base">{item.icon}</span>
-                <span className={expanded ? "" : "lg:hidden"}>{item.label}</span>
+                <span className={expanded ? "flex-1 text-left" : "lg:hidden"}>{item.label}</span>
+                {item.badge > 0 && (
+                  <span className={`px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold ${!expanded ? "absolute top-1 right-1" : "ml-2"}`}>
+                    {item.badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -180,7 +289,9 @@ const AdminNavbar = () => {
               <span>Leavo</span>
             </div>
           </div>
+          
           <div className="flex items-center gap-3">
+            {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
               className="rounded-lg p-2 text-slate-600 dark:text-yellow-400 hover:bg-slate-100 dark:hover:bg-cyan-800 transition"
@@ -188,7 +299,68 @@ const AdminNavbar = () => {
             >
               {dark ? <FaSun size={18} /> : <FaMoon size={18} />}
             </button>
-            <span className="font-semibold text-slate-800 dark:text-slate-200 hidden sm:inline">
+
+            {/* Notifications Dropdown */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                onClick={() => setShowNotifDropdown((prev) => !prev)}
+                className="rounded-lg p-2 text-slate-600 dark:text-cyan-100 hover:bg-slate-100 dark:hover:bg-cyan-800 transition relative"
+                title="Notifications"
+              >
+                <FaBell size={18} />
+                {notifications.filter((n) => !n.isRead).length > 0 && (
+                  <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                    {notifications.filter((n) => !n.isRead).length}
+                  </span>
+                )}
+              </button>
+
+              {showNotifDropdown && (
+                <div className="absolute right-0 mt-2 w-80 rounded-lg border border-slate-200 dark:border-cyan-800 bg-white dark:bg-cyan-900 shadow-xl z-50 text-left text-slate-800 dark:text-white">
+                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-cyan-800 px-4 py-2">
+                    <span className="font-semibold text-sm">Notifications</span>
+                    {notifications.length > 0 && (
+                      <button
+                        onClick={handleClearAll}
+                        className="text-xs text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition font-medium"
+                        title="Clear all — notifications move to history"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-64 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="text-slate-400 text-xs text-center py-6">No notifications yet</p>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n._id}
+                          onClick={() => handleMarkAsRead(n._id)}
+                          className={`px-4 py-3 border-b border-slate-100 dark:border-cyan-800/40 cursor-pointer transition hover:bg-slate-50 dark:hover:bg-cyan-800/40 ${
+                            !n.isRead ? "bg-blue-50/20 dark:bg-cyan-800/20 font-semibold" : ""
+                          }`}
+                        >
+                          <p className="text-xs text-slate-800 dark:text-slate-100">{n.title}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">{n.message}</p>
+                          <p className="text-[9px] text-slate-400 mt-1">{new Date(n.createdAt).toLocaleString()}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-cyan-800/60 px-4 py-2">
+                    <button
+                      onClick={() => { setShowNotifDropdown(false); navigate("/notifications/history"); }}
+                      className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline font-medium w-full text-left"
+                    >
+                      View notification history →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <span className="font-semibold text-slate-800 dark:text-slate-200 hidden sm:inline text-sm">
               {admin?.username || "Admin"}
             </span>
             <img
@@ -208,4 +380,3 @@ const AdminNavbar = () => {
 };
 
 export default AdminNavbar;
-

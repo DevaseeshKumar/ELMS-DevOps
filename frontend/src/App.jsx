@@ -1,4 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import axios from "axios";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 
@@ -34,10 +36,135 @@ import ReportBug from './pages/ReportBug';
 import Support from "./pages/Support";
 import Help from "./pages/Help";
 import NotFoundTV from "./pages/NotFoundTV";
+import Messages from "./pages/Messages";
+import NotificationHistory from "./pages/NotificationHistory";
+import LeaveCalendar from "./pages/LeaveCalendar";
+
+const getAuditSessionId = () => {
+  if (typeof window === "undefined") return null;
+
+  let sessionId = sessionStorage.getItem("elms-audit-session");
+  if (!sessionId) {
+    sessionId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    sessionStorage.setItem("elms-audit-session", sessionId);
+  }
+
+  return sessionId;
+};
+
+function RouteAuditTracker() {
+  const location = useLocation();
+  // Tracks the current visit: generates a new ID only when the route actually changes.
+  // Persists across React StrictMode re-renders so duplicate effects reuse the same visitId.
+  const visitRef = useRef({ route: "", id: "" });
+
+  useEffect(() => {
+    const sessionId = getAuditSessionId();
+    const routePath = location.pathname || "/";
+
+    // Generate a new visit ID only when route truly changes (not on StrictMode re-render)
+    if (visitRef.current.route !== routePath) {
+      visitRef.current = {
+        route: routePath,
+        id: window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
+      };
+    }
+
+    const visitId = visitRef.current.id;
+
+    // Debounce: wait 100ms to absorb StrictMode double-fires.
+    // The backend middleware eagerly creates the route log on the first API call,
+    // so this POST mainly serves pages with no API calls.
+    const timer = setTimeout(() => {
+      axios.post(`${import.meta.env.VITE_API_BASE_URL || ""}/api/audit/route-visit`, {
+        route: routePath,
+        visitId,
+      }, {
+        withCredentials: true,
+        headers: {
+          "X-Frontend-Route": routePath,
+          "X-Audit-Session-Id": sessionId,
+          "X-Audit-Visit-Id": visitId,
+        },
+      }).catch((error) => {
+        console.error("Failed to track frontend route", error);
+      });
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    // Intercept Axios requests
+    const requestInterceptor = axios.interceptors.request.use((config) => {
+      const sessionId = getAuditSessionId();
+      const routePath = window.location.pathname || "/";
+      const visitId = visitRef.current.id || "";
+
+      config.headers = config.headers || {};
+      config.headers["X-Frontend-Route"] = routePath;
+      config.headers["X-Audit-Session-Id"] = sessionId;
+      config.headers["X-Audit-Visit-Id"] = visitId;
+      return config;
+    });
+
+    // Intercept window.fetch requests globally
+    const originalFetch = window.fetch;
+    window.fetch = async function (input, init) {
+      const sessionId = getAuditSessionId();
+      const routePath = window.location.pathname || "/";
+      const visitId = visitRef.current.id || "";
+
+      // Ensure init is an object
+      init = init || {};
+      
+      // Clone headers to avoid modifying original headers object directly if frozen
+      let headers = {};
+      if (init.headers) {
+        if (init.headers instanceof Headers) {
+          headers = new Headers(init.headers);
+        } else if (Array.isArray(init.headers)) {
+          headers = [...init.headers];
+        } else {
+          headers = { ...init.headers };
+        }
+      }
+      init.headers = headers;
+
+      if (init.headers instanceof Headers) {
+        if (!init.headers.has("X-Frontend-Route")) init.headers.set("X-Frontend-Route", routePath);
+        if (!init.headers.has("X-Audit-Session-Id")) init.headers.set("X-Audit-Session-Id", sessionId);
+        if (!init.headers.has("X-Audit-Visit-Id")) init.headers.set("X-Audit-Visit-Id", visitId);
+      } else if (Array.isArray(init.headers)) {
+        const hasRoute = init.headers.some(([k]) => k.toLowerCase() === "x-frontend-route");
+        const hasSession = init.headers.some(([k]) => k.toLowerCase() === "x-audit-session-id");
+        const hasVisit = init.headers.some(([k]) => k.toLowerCase() === "x-audit-visit-id");
+        
+        if (!hasRoute) init.headers.push(["X-Frontend-Route", routePath]);
+        if (!hasSession) init.headers.push(["X-Audit-Session-Id", sessionId]);
+        if (!hasVisit) init.headers.push(["X-Audit-Visit-Id", visitId]);
+      } else {
+        if (!init.headers["X-Frontend-Route"]) init.headers["X-Frontend-Route"] = routePath;
+        if (!init.headers["X-Audit-Session-Id"]) init.headers["X-Audit-Session-Id"] = sessionId;
+        if (!init.headers["X-Audit-Visit-Id"]) init.headers["X-Audit-Visit-Id"] = visitId;
+      }
+
+      return originalFetch.apply(this, arguments);
+    };
+
+    return () => {
+      axios.interceptors.request.eject(requestInterceptor);
+      window.fetch = originalFetch;
+    };
+  }, []);
+
+  return null;
+}
 
 export default function App() {
   return (
     <BrowserRouter>
+      <RouteAuditTracker />
       <div>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -83,8 +210,11 @@ export default function App() {
           <Route path="/employee/dashboard" element={<EmployeeDashboard />} />
           <Route path="/employee/apply-leave" element={<ApplyLeave />} />
           <Route path="/employee/leave-history" element={<LeaveHistory />} />
+          <Route path="/employee/leave-calendar" element={<LeaveCalendar />} />
           <Route path="/employee/my-profile" element={<EmployeeProfile />} />
           <Route path="/employee/update-profile" element={<UpdateProfile />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/notifications/history" element={<NotificationHistory />} />
 
           <Route path="/email-support" element={<EmailSupport />} />
           <Route path="/support" element={<Support />} />

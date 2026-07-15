@@ -7,7 +7,58 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import Calendar from "react-calendar";
-import 'react-calendar/dist/Calendar.css';
+import "react-calendar/dist/Calendar.css";
+import {
+  FaCheckCircle,
+  FaHourglassHalf,
+  FaTimesCircle,
+  FaCalendarAlt,
+  FaFilter,
+  FaInfoCircle,
+} from "react-icons/fa";
+
+// ─── Public Holidays 2026/2027 ───────────────────────────────────────────────
+const PUBLIC_HOLIDAYS = [
+  "2026-01-01", // New Year's Day
+  "2026-01-19", // Martin Luther King Jr. Day
+  "2026-02-16", // Presidents' Day
+  "2026-05-25", // Memorial Day
+  "2026-07-04", // Independence Day
+  "2026-09-07", // Labor Day
+  "2026-11-26", // Thanksgiving Day
+  "2026-12-25", // Christmas Day
+  "2027-01-01",
+  "2027-01-18",
+  "2027-02-15",
+  "2027-05-31",
+  "2027-07-04",
+  "2027-09-06",
+  "2027-11-25",
+  "2027-12-25",
+];
+
+const isWeekend = (date) => {
+  const day = date.getDay();
+  return day === 0 || day === 6; // Sunday = 0, Saturday = 6
+};
+
+const isHoliday = (dateStr) => {
+  return PUBLIC_HOLIDAYS.includes(dateStr);
+};
+
+const getWorkingDatesInRange = (start, end) => {
+  const dates = [];
+  let current = new Date(start);
+  const last = new Date(end);
+  while (current <= last) {
+    const dateStr = current.toISOString().slice(0, 10);
+    if (!isWeekend(current) && !isHoliday(dateStr)) {
+      dates.push(dateStr);
+    }
+    current.setDate(current.getDate() + 1);
+  }
+  return dates;
+};
 
 const LeaveHistory = () => {
   const { employee, loading } = useEmployeeSession();
@@ -15,6 +66,8 @@ const LeaveHistory = () => {
   const location = useLocation();
 
   const [leaves, setLeaves] = useState([]);
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterType, setFilterType] = useState("");
   const [leaveSummary, setLeaveSummary] = useState({
     approved: 0,
     pending: 0,
@@ -25,7 +78,7 @@ const LeaveHistory = () => {
   });
 
   const [error, setError] = useState("");
-  const [showShimmer, setShowShimmer] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(true);
 
   useEffect(() => {
     if (location.state?.message) {
@@ -49,14 +102,18 @@ const LeaveHistory = () => {
         const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/employee/my-leaves", {
           withCredentials: true,
         });
-        setLeaves(res.data);
-        calculateSummary(res.data);
+        // Sort leaves newest first
+        const sorted = res.data.sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
+        setLeaves(sorted);
+        calculateSummary(sorted);
       } catch (err) {
         setError(err.response?.data?.message || "Failed to fetch leave history");
+      } finally {
+        setIsLoadingData(false);
       }
     };
 
-    const calculateSummary = (leaves) => {
+    const calculateSummary = (leavesList) => {
       const summary = {
         approved: 0,
         pending: 0,
@@ -66,14 +123,18 @@ const LeaveHistory = () => {
         casual: 0,
       };
 
-      leaves.forEach((leave) => {
-        summary[leave.status.toLowerCase()]++;
+      leavesList.forEach((leave) => {
+        const status = leave.status.toLowerCase();
+        if (summary[status] !== undefined) {
+          summary[status]++;
+        }
 
         if (leave.status === "Approved") {
+          const workingDays = getWorkingDatesInRange(leave.startDate, leave.endDate).length;
           const type = leave.leaveType.toLowerCase();
-          if (type.includes("earned")) summary.earned++;
-          if (type.includes("sick")) summary.sick++;
-          if (type.includes("casual")) summary.casual++;
+          if (type.includes("earned")) summary.earned += workingDays;
+          if (type.includes("sick")) summary.sick += workingDays;
+          if (type.includes("casual")) summary.casual += workingDays;
         }
       });
 
@@ -82,171 +143,213 @@ const LeaveHistory = () => {
 
     if (employee) {
       fetchLeaves();
-
-      const timer = setTimeout(() => {
-        if (!leaves.length) setShowShimmer(true);
-      }, 500);
-
-      return () => clearTimeout(timer);
     }
   }, [employee, loading, navigate]);
 
-  const getStatusColor = (status) => {
+  const getStatusStyle = (status) => {
     switch (status.toLowerCase()) {
       case "approved":
-        return "text-green-700 bg-green-100";
+        return "text-emerald-700 bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900";
       case "pending":
-        return "text-yellow-700 bg-yellow-100";
+        return "text-amber-700 bg-amber-100 dark:bg-amber-950/40 dark:text-amber-400 border-amber-200 dark:border-amber-900";
       case "rejected":
-        return "text-red-700 bg-red-100";
+        return "text-rose-700 bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 border-rose-200 dark:border-rose-900";
       default:
-        return "text-gray-600";
+        return "text-slate-600 bg-slate-100 border-slate-200";
     }
   };
 
   const getGradientByType = (type) => {
     const t = type.toLowerCase();
-    if (t.includes("earned")) return "from-cyan-200 to-cyan-50";
-    if (t.includes("sick")) return "from-purple-200 to-purple-50";
-    if (t.includes("casual")) return "from-orange-200 to-orange-50";
-    return "from-gray-200 to-white";
+    if (t.includes("earned")) {
+      return "border-l-4 border-cyan-500 bg-gradient-to-r from-cyan-500/5 to-transparent";
+    }
+    if (t.includes("sick")) {
+      return "border-l-4 border-purple-500 bg-gradient-to-r from-purple-500/5 to-transparent";
+    }
+    if (t.includes("casual")) {
+      return "border-l-4 border-orange-500 bg-gradient-to-r from-orange-500/5 to-transparent";
+    }
+    return "border-l-4 border-slate-300";
   };
+
+  const filteredLeaves = leaves.filter((leave) => {
+    const matchesStatus = filterStatus ? leave.status === filterStatus : true;
+    const matchesType = filterType ? leave.leaveType === filterType : true;
+    return matchesStatus && matchesType;
+  });
 
   if (loading) return <p className="p-6">Loading...</p>;
   if (!employee) return null;
 
   return (
-    <div>
-      <EmployeeNavbar />
+    <div className="min-h-screen bg-slate-50 dark:bg-cyan-950 text-slate-800 dark:text-white flex flex-col justify-between">
+      <div>
+        <EmployeeNavbar />
+        <ToastContainer position="top-right" autoClose={3000} theme="colored" />
 
-      <ToastContainer position="top-right" autoClose={3000} theme="colored" />
+        <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+          <header className="mb-8">
+            <h1 className="text-3xl font-extrabold text-cyan-800 dark:text-cyan-400">
+              Leave History & Schedule
+            </h1>
+            <p className="text-slate-500 dark:text-cyan-200 mt-2">
+              Track your leave balances, history of requests, and calendar view.
+            </p>
+          </header>
 
-      <div className="max-w-5xl mx-auto mt-10 p-6 bg-white rounded shadow">
-        <h2 className="text-xl font-bold mb-4 text-cyan-800">Your Leave History</h2>
-        {error && <p className="text-red-600">{error}</p>}
+          {error && (
+            <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 flex items-center gap-3">
+              <FaInfoCircle />
+              <span>{error}</span>
+            </div>
+          )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6 text-sm sm:text-base text-slate-800">
-          <div className="bg-blue-100 p-3 rounded">Approved: {leaveSummary.approved}</div>
-          <div className="bg-yellow-100 p-3 rounded">Pending: {leaveSummary.pending}</div>
-          <div className="bg-red-100 p-3 rounded">Rejected: {leaveSummary.rejected}</div>
-          <div className="bg-green-100 p-3 rounded">Earned: {leaveSummary.earned}</div>
-          <div className="bg-purple-100 p-3 rounded">Sick: {leaveSummary.sick}</div>
-          <div className="bg-orange-100 p-3 rounded">Casual: {leaveSummary.casual}</div>
-        </div>
+          {/* Stats Section */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+            <div className="bg-white dark:bg-cyan-900 border border-slate-200 dark:border-cyan-800 p-5 rounded-xl shadow-sm flex items-center gap-4">
+              <div className="p-3 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-full text-2xl">
+                <FaCheckCircle />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-400">Approved Leaves</p>
+                <p className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
+                  {leaveSummary.approved}
+                </p>
+              </div>
+            </div>
 
-        {/* Shimmer or Data */}
-        {showShimmer && leaves.length === 0 ? (
-          <div className="animate-pulse space-y-4">
-            <div className="h-4 bg-gray-200 rounded w-1/3"></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[...Array(4)].map((_, i) => (
-                <div key={i} className="h-24 bg-gray-200 rounded"></div>
-              ))}
+            <div className="bg-white dark:bg-cyan-900 border border-slate-200 dark:border-cyan-800 p-5 rounded-xl shadow-sm flex items-center gap-4">
+              <div className="p-3 bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 rounded-full text-2xl">
+                <FaHourglassHalf />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-400">Pending Approvals</p>
+                <p className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
+                  {leaveSummary.pending}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-cyan-900 border border-slate-200 dark:border-cyan-800 p-5 rounded-xl shadow-sm flex items-center gap-4">
+              <div className="p-3 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-full text-2xl">
+                <FaTimesCircle />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-400">Rejected Leaves</p>
+                <p className="text-2xl font-bold mt-1 text-rose-600 dark:text-rose-400">
+                  {leaveSummary.rejected}
+                </p>
+              </div>
             </div>
           </div>
-        ) : leaves.length === 0 ? (
-          <p className="text-gray-600">No leave records found.</p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {leaves.map((leave) => (
-              <div
-                key={leave._id}
-                className={`p-5 rounded-xl border shadow-md transition-all duration-300 hover:shadow-xl hover:scale-[1.02] hover:rotate-[0.5deg] bg-gradient-to-br ${getGradientByType(
-                  leave.leaveType
-                )}`}
-              >
-                <div className="flex justify-between items-center mb-2">
-                  <div className="text-sm text-gray-700">
-                    <p><strong>From:</strong> {new Date(leave.startDate).toLocaleDateString()}</p>
-                    <p><strong>To:</strong> {new Date(leave.endDate).toLocaleDateString()}</p>
-                  </div>
-                  <span
-                    className={`px-3 py-1 text-sm rounded-full font-semibold ${getStatusColor(
-                      leave.status
+
+          {/* Main Content List */}
+          <div className="space-y-6 max-w-4xl mx-auto">
+            
+            {/* Filters Header */}
+            <div className="bg-white dark:bg-cyan-900 border border-slate-200 dark:border-cyan-800 p-4 rounded-xl shadow-sm flex flex-wrap gap-4 items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-sm">
+                <FaFilter className="text-cyan-600 dark:text-cyan-400" />
+                <span>Filter Requests</span>
+              </div>
+              <div className="flex gap-3">
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="border border-slate-200 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 text-xs font-medium"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+                <select
+                  value={filterType}
+                  onChange={(e) => setFilterType(e.target.value)}
+                  className="border border-slate-200 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 text-xs font-medium"
+                >
+                  <option value="">All Types</option>
+                  <option value="Earned Leave">Earned Leave</option>
+                  <option value="Sick Leave">Sick Leave</option>
+                  <option value="Casual Leave">Casual Leave</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Leave Cards */}
+            {isLoadingData ? (
+              <div className="animate-pulse space-y-4">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="h-32 bg-slate-200 dark:bg-cyan-900/60 rounded-xl" />
+                ))}
+              </div>
+            ) : filteredLeaves.length === 0 ? (
+              <div className="bg-white dark:bg-cyan-900 border border-slate-200 dark:border-cyan-800 rounded-xl p-12 text-center text-slate-500 dark:text-cyan-200">
+                <FaCalendarAlt className="mx-auto text-4xl mb-4 text-slate-300" />
+                <p className="text-sm font-medium">No matching leave records found.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredLeaves.map((leave) => (
+                  <div
+                    key={leave._id}
+                    className={`bg-white dark:bg-cyan-900 border border-slate-200 dark:border-cyan-800 p-5 rounded-xl shadow-sm transition hover:shadow-md ${getGradientByType(
+                      leave.leaveType
                     )}`}
                   >
-                    {leave.status}
-                  </span>
-                </div>
-                <div className="text-sm text-gray-800 mt-2 space-y-1">
-  <p><strong>Type:</strong> {leave.leaveType}</p>
-  <p><strong>Reason:</strong> {leave.reason || "N/A"}</p>
-  <p><strong>Reviewed By:</strong>{" "}
-    {leave.reviewedBy?.username
-      ? `${leave.reviewedBy.username} (${leave.reviewedBy.role})`
-      : "Not reviewed yet"}
-  </p>
-  <p><strong>Reviewed At:</strong>{" "}
-    {leave.reviewedAt
-      ? new Date(leave.reviewedAt).toLocaleString()
-      : "Not reviewed yet"}
-  </p>
-</div>
+                    <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400">
+                          {leave.leaveType}
+                        </span>
+                        <h4 className="text-base font-bold mt-0.5">
+                          {new Date(leave.startDate).toLocaleDateString()} —{" "}
+                          {new Date(leave.endDate).toLocaleDateString()}
+                        </h4>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border ${getStatusStyle(
+                          leave.status
+                        )}`}
+                      >
+                        {leave.status}
+                      </span>
+                    </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mt-3 pt-3 border-t border-slate-100 dark:border-cyan-800/40 text-slate-600 dark:text-cyan-200">
+                      <div>
+                        <p className="font-semibold text-slate-400 uppercase tracking-wider text-[9px] mb-0.5">Reason</p>
+                        <p className="text-sm font-medium text-slate-800 dark:text-white">
+                          {leave.reason || "N/A"}
+                        </p>
+                      </div>
+                      {leave.status !== "Pending" && (
+                        <div>
+                          <p className="font-semibold text-slate-400 uppercase tracking-wider text-[9px] mb-0.5">
+                            Reviewed By ({leave.reviewedBy?.role || "Approver"})
+                          </p>
+                          <p className="text-sm font-medium text-slate-800 dark:text-white">
+                            {leave.reviewedBy?.username || "Admin"}
+                          </p>
+                          {leave.comment && (
+                            <p className="text-xs italic text-slate-500 mt-1">
+                              "{leave.comment}"
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        )}
+        </div>
       </div>
-      <div className="bg-white shadow rounded p-6 mt-6 flex justify-center">
-  <div>
-    <h2 className="text-md font-semibold mb-4 text-center">My Leave Calendar</h2>
-    <Calendar
-  tileClassName={({ date, view }) => {
-    if (view !== "month") return null;
-
-    // Find all leaves where the date falls between start and end
-    const matchedLeaves = leaves.filter((leave) => {
-      if (leave.status !== "Approved") return false;
-      const start = new Date(leave.startDate);
-      const end = new Date(leave.endDate);
-      return date >= start && date <= end;
-    });
-
-    if (matchedLeaves.length === 0) return null;
-
-    // Priority (Earned > Sick > Casual)
-    let colorClass = "";
-
-    matchedLeaves.forEach((leave) => {
-      const t = leave.leaveType.toLowerCase();
-      if (t.includes("earned")) colorClass = "!bg-cyan-300 !text-cyan-900";
-      if (t.includes("sick")) colorClass = "!bg-purple-300 !text-purple-900";
-      if (t.includes("casual")) colorClass = "!bg-orange-300 !text-orange-900";
-    });
-
-    return `rounded-full font-semibold ${colorClass}`;
-  }}
-
-  tileContent={({ date, view }) => {
-    if (view !== "month") return null;
-
-    const matched = leaves.find((leave) => {
-      if (leave.status !== "Approved") return false;
-      const start = new Date(leave.startDate);
-      const end = new Date(leave.endDate);
-      return date >= start && date <= end;
-    });
-
-    return matched ? (
-      <abbr
-        title={`${matched.leaveType} Leave`}
-        className="no-underline"
-      ></abbr>
-    ) : null;
-  }}
-/>
-
-  </div>
-</div>
-
-
-
-
       <Footer />
     </div>
   );
 };
 
 export default LeaveHistory;
-

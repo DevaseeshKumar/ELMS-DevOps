@@ -20,6 +20,7 @@ const ViewEmployees = () => {
   const [qrValue, setQrValue] = useState(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrTimestamp, setQrTimestamp] = useState(null);
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -112,18 +113,19 @@ const ViewEmployees = () => {
     setLeavesByEmployee(empMap);
   };
 
-  const deleteEmployee = async (id) => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this employee?");
-    if (!confirmDelete) return;
+  const handleDeleteClick = (id) => {
+    setEmployeeToDelete(id);
+  };
 
+  const executeDelete = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/employee/${id}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/employee/${employeeToDelete}`, {
         method: "DELETE",
         credentials: "include",
       });
 
       if (res.ok) {
-        const updated = employees.filter((emp) => emp._id !== id);
+        const updated = employees.filter((emp) => emp._id !== employeeToDelete);
         setEmployees(updated);
         setEmployeeCount(updated.length);
         toast.success("Employee deleted successfully", {
@@ -274,7 +276,7 @@ const ViewEmployees = () => {
                       Update
                     </button>
                     <button
-                      onClick={() => deleteEmployee(emp._id)}
+                      onClick={() => handleDeleteClick(emp._id)}
                       className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition"
                     >
                       Delete
@@ -320,6 +322,32 @@ View Profile: http://localhost:8000/employee/${emp._id}`;
                 className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-1 rounded"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {employeeToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+          <div className="bg-white dark:bg-cyan-950 p-6 rounded-lg shadow-xl max-w-sm w-full text-slate-800 dark:text-white border border-slate-200 dark:border-cyan-800">
+            <h3 className="text-lg font-bold mb-4">Confirm Deletion</h3>
+            <p className="text-sm text-slate-600 dark:text-cyan-200 mb-6">
+              Are you sure you want to permanently delete this employee? This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setEmployeeToDelete(null)}
+                className="px-4 py-2 border rounded-lg hover:bg-slate-50 dark:hover:bg-cyan-900 transition text-sm text-slate-700 dark:text-cyan-100"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={executeDelete}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition text-sm font-semibold"
+              >
+                Delete
               </button>
             </div>
           </div>

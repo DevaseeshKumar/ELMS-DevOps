@@ -1,32 +1,23 @@
-const HR = require("../models/HR");
+const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const Leave = require("../models/Leave");
-const Employee = require("../models/Employee");
 const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
 const { generateResetToken } = require("../utils/tokenUtils");
 const { sendPasswordResetEmail, sendLeaveDecisionEmail } = require("../utils/emailService");
-const { isValidEmail } = require("../middleware/validation");
 const { recordAuditLog } = require("../utils/auditLogger");
 
 // ✅ HR Registration
 const registerHR = async (req, res) => {
   const { username, email, phone, department } = req.body;
 
-  if (!username || !email || !phone || !department) {
-    return res.status(400).json({ message: "All fields are required" });
-  }
-
   try {
-    if (!isValidEmail(email)) {
-      return res.status(400).json({ message: "Invalid email format" });
-    }
-
-    const existingHR = await HR.findOne({ email });
+    const existingHR = await User.findOne({ email });
     if (existingHR) {
       return res.status(409).json({ message: "HR already registered with this email" });
     }
 
-    const newHR = new HR({
+    const newHR = new User({
+      role: "hr",
       username,
       email,
       phone,
@@ -51,11 +42,7 @@ const loginHR = async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
-    }
-
-    const hr = await HR.findOne({ email });
+    const hr = await User.findOne({ email, role: "hr" });
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
@@ -77,7 +64,7 @@ const loginHR = async (req, res) => {
     const jwt = require("jsonwebtoken");
     const token = jwt.sign(
       { _id: hr._id, username: hr.username, email: hr.email, role: "hr" },
-      process.env.JWT_SECRET || "elms-jwt-secret-key-12345",
+      process.env.JWT_SECRET,
       { expiresIn: "15m" }
     );
 
@@ -123,15 +110,7 @@ const forgotPasswordHR = async (req, res) => {
   const { email } = req.body;
 
   try {
-    if (!email) {
-      return res.status(400).json({ message: "Email is required" });
-    }
-
-    if (!isValidEmail(email)) {
-      return res.status(400).json({ message: "Invalid email format" });
-    }
-
-    const hr = await HR.findOne({ email });
+    const hr = await User.findOne({ email, role: "hr" });
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
@@ -156,17 +135,10 @@ const resetPasswordHR = async (req, res) => {
   const { newPassword } = req.body;
 
   try {
-    if (!newPassword) {
-      return res.status(400).json({ message: "New password is required" });
-    }
-
-    if (newPassword.length < 6) {
-      return res.status(400).json({ message: "Password must be at least 6 characters" });
-    }
-
-    const hr = await HR.findOne({
+    const hr = await User.findOne({
       resetToken: token,
-      resetTokenExpiry: { $gt: Date.now() }
+      resetTokenExpiry: { $gt: Date.now() },
+      role: "hr"
     });
 
     if (!hr) {
@@ -211,12 +183,11 @@ const logoutHR = (req, res) => {
 // ✅ Get HR Profile
 const getHRProfile = async (req, res) => {
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const hr = await HR.findById(req.session.hrId).select("-password");
+    const hr = await User.findOne({ _id: req.session.hrId, role: "hr" }).select("-password");
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
@@ -231,26 +202,21 @@ const getHRProfile = async (req, res) => {
 // ✅ Update HR Profile
 const updateHRProfile = async (req, res) => {
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
 
     const { username, phone, department, email, currentPassword, newPassword } = req.body;
 
-    const hr = await HR.findById(req.session.hrId);
+    const hr = await User.findOne({ _id: req.session.hrId, role: "hr" });
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
 
-    // ✅ Handle password change
+    // Handle password change
     if (newPassword) {
       if (!currentPassword) {
         return res.status(400).json({ message: "Current password is required to change password" });
-      }
-
-      if (newPassword.length < 6) {
-        return res.status(400).json({ message: "New password must be at least 6 characters" });
       }
 
       const isMatch = await bcrypt.compare(currentPassword, hr.password);
@@ -261,18 +227,9 @@ const updateHRProfile = async (req, res) => {
       hr.password = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
     }
 
-    // ✅ Validate that at least one field is provided
-    if (!username && !phone && !department && !email && !newPassword) {
-      return res.status(400).json({ message: "At least one field is required to update" });
-    }
-
-    // ✅ Check email uniqueness if email is being updated
+    // Check email uniqueness if email is being updated
     if (email) {
-      if (!isValidEmail(email)) {
-        return res.status(400).json({ message: "Invalid email format" });
-      }
-
-      const existingHR = await HR.findOne({
+      const existingHR = await User.findOne({
         email,
         _id: { $ne: req.session.hrId }
       });
@@ -284,7 +241,7 @@ const updateHRProfile = async (req, res) => {
       hr.email = email;
     }
 
-    // ✅ Update other fields
+    // Update other fields
     if (username) hr.username = username;
     if (phone) hr.phone = phone;
     if (department) hr.department = department;
@@ -297,15 +254,40 @@ const updateHRProfile = async (req, res) => {
   }
 };
 
-// ✅ Get all leave requests
+// ✅ Get all leave requests with filters
 const getHRLeaveRequests = async (req, res) => {
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const leaves = await Leave.find().populate("employee", "username email employeeId");
+    const filter = {};
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    let leaves = await Leave.find(filter)
+      .populate("employee", "username email employeeId department")
+      .sort({ createdAt: -1 });
+
+    // Filter by department if query parameter is provided
+    if (req.query.department) {
+      leaves = leaves.filter(
+        (leave) => leave.employee?.department === req.query.department
+      );
+    }
+
+    // Filter by search query (username, email, or employeeId)
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search, "i");
+      leaves = leaves.filter(
+        (leave) =>
+          searchRegex.test(leave.employee?.username) ||
+          searchRegex.test(leave.employee?.email) ||
+          searchRegex.test(leave.employee?.employeeId)
+      );
+    }
+
     res.json(leaves);
   } catch (err) {
     console.error("HR Leave Fetch Error:", err);
@@ -318,12 +300,7 @@ const handleHRLeave = async (req, res) => {
   const { leaveId } = req.params;
   const { action, reason } = req.body;
 
-  if (![LEAVE_STATUS.APPROVED, LEAVE_STATUS.REJECTED].includes(action)) {
-    return res.status(400).json({ message: "Invalid action. Must be 'Approved' or 'Rejected'" });
-  }
-
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
@@ -335,7 +312,7 @@ const handleHRLeave = async (req, res) => {
 
     leave.status = action;
 
-    // ✅ Set reviewedBy with HR info
+    // Set reviewedBy with HR info
     if (req.session?.hr?.username) {
       leave.reviewedBy = {
         username: req.session.hr.username,
@@ -364,12 +341,11 @@ const handleHRLeave = async (req, res) => {
 // ✅ Get All Employees (HR view)
 const hrgetAllEmployees = async (req, res) => {
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const employees = await Employee.find();
+    const employees = await User.find({ role: "employee" });
     res.json(employees);
   } catch (err) {
     console.error("Error fetching employees:", err);
@@ -380,7 +356,6 @@ const hrgetAllEmployees = async (req, res) => {
 // ✅ Upload HR Profile Picture
 const uploadHRProfilePicture = async (req, res) => {
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
@@ -389,7 +364,7 @@ const uploadHRProfilePicture = async (req, res) => {
       return res.status(400).json({ message: "No file uploaded" });
     }
 
-    const hr = await HR.findById(req.session.hrId);
+    const hr = await User.findOne({ _id: req.session.hrId, role: "hr" });
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
@@ -410,12 +385,11 @@ const uploadHRProfilePicture = async (req, res) => {
 // ✅ Remove HR Profile Picture
 const removeHRProfilePicture = async (req, res) => {
   try {
-    // ✅ Proper session null check
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const hr = await HR.findById(req.session.hrId);
+    const hr = await User.findOne({ _id: req.session.hrId, role: "hr" });
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
