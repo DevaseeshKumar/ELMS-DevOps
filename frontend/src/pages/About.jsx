@@ -1,5 +1,8 @@
 import React from "react";
 import MainNavbar from "../components/MainNavbar";
+import AdminNavbar from "../components/AdminNavbar";
+import HrNavbar from "../components/HRNavbar";
+import EmployeeNavbar from "../components/EmployeeNavbar";
 import Footer from "../components/Footer";
 import Card from "../components/Card";
 
@@ -37,9 +40,17 @@ const highlights = [
 ];
 
 const About = () => {
+  const renderNavbar = () => {
+    const role = localStorage.getItem("role");
+    if (role === "admin") return <AdminNavbar />;
+    if (role === "hr") return <HrNavbar />;
+    if (role === "employee") return <EmployeeNavbar />;
+    return <MainNavbar />;
+  };
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 transition-colors duration-300 dark:bg-cyan-950 dark:text-cyan-50">
-      <MainNavbar />
+      {renderNavbar()}
 
       <main className="flex-grow px-6 py-12 md:px-16 lg:px-24">
         <section className="mx-auto mb-14 max-w-6xl rounded-3xl border border-slate-200 bg-white/90 p-8 shadow-xl shadow-slate-200/70 backdrop-blur dark:border-cyan-800 dark:bg-cyan-950/70 dark:shadow-cyan-950/40 md:p-12">

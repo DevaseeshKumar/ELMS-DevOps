@@ -65,10 +65,11 @@ const NotificationHistory = () => {
     });
   };
 
-  // Determine which navbar to render based on current path
+  // Determine which navbar to render based on user role
   const renderNavbar = () => {
-    if (location.pathname.startsWith("/admin")) return <AdminNavbar />;
-    if (location.pathname.startsWith("/hr")) return <HrNavbar />;
+    const role = localStorage.getItem("role") || "employee";
+    if (role === "admin") return <AdminNavbar />;
+    if (role === "hr") return <HrNavbar />;
     return <EmployeeNavbar />;
   };
 

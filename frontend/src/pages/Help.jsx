@@ -1,6 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import MainNavbar from '../components/MainNavbar';
+import AdminNavbar from "../components/AdminNavbar";
+import HrNavbar from "../components/HRNavbar";
+import EmployeeNavbar from "../components/EmployeeNavbar";
 import Footer from '../components/Footer';
 import bugIcon from '../assets/bug.jpeg';
 import gmailIcon from '../assets/gmail.png';
@@ -31,9 +34,17 @@ const supportOptions = [
 ];
 
 const Help = () => {
+  const renderNavbar = () => {
+    const role = localStorage.getItem("role");
+    if (role === "admin") return <AdminNavbar />;
+    if (role === "hr") return <HrNavbar />;
+    if (role === "employee") return <EmployeeNavbar />;
+    return <MainNavbar />;
+  };
+
   return (
     <>
-      <MainNavbar />
+      {renderNavbar()}
       <div className="flex min-h-screen flex-col items-center bg-slate-50 px-4 py-12 text-slate-800 transition-colors duration-300 dark:bg-cyan-950 dark:text-cyan-50">
         <div className="mb-10 max-w-3xl text-center">
           <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-cyan-600 dark:text-cyan-400">

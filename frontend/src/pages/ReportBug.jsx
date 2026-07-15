@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import MainNavbar from '../components/MainNavbar';
+import AdminNavbar from "../components/AdminNavbar";
+import HrNavbar from "../components/HRNavbar";
+import EmployeeNavbar from "../components/EmployeeNavbar";
 import Footer from '../components/Footer';
 import axios from 'axios';
 import bugIcon from '../assets/bug.jpeg';
@@ -25,9 +28,17 @@ const BugReport = () => {
 
   const isSuccess = status.includes('successfully');
 
+  const renderNavbar = () => {
+    const role = localStorage.getItem("role");
+    if (role === "admin") return <AdminNavbar />;
+    if (role === "hr") return <HrNavbar />;
+    if (role === "employee") return <EmployeeNavbar />;
+    return <MainNavbar />;
+  };
+
   return (
     <>
-      <MainNavbar />
+      {renderNavbar()}
       <div className="flex min-h-screen flex-col items-center bg-slate-50 px-4 py-12 text-slate-800 transition-colors duration-300 dark:bg-cyan-950 dark:text-cyan-50">
         <div className="mb-8 max-w-2xl text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-lg">
