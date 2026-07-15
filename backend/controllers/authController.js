@@ -88,4 +88,59 @@ const loginUser = async (req, res) => {
   }
 };
 
-module.exports = { loginUser };
+const { generateResetToken } = require("../utils/tokenUtils");
+const { sendPasswordResetEmail } = require("../utils/emailService");
+
+const forgotPassword = async (req, res) => {
+  const { email } = req.body;
+  try {
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: "User with this email not found" });
+    }
+
+    const { token, expiry } = generateResetToken();
+    user.resetToken = token;
+    user.resetTokenExpiry = expiry;
+    await user.save();
+
+    await sendPasswordResetEmail(email, token, user.role);
+
+    res.json({ message: "Password reset link sent to your email" });
+  } catch (err) {
+    console.error("Forgot password error:", err);
+    res.status(500).json({ message: "Failed to send reset email" });
+  }
+};
+
+const resetPassword = async (req, res) => {
+  const { token } = req.params;
+  const { newPassword } = req.body;
+  try {
+    if (!newPassword) {
+      return res.status(400).json({ message: "New password is required" });
+    }
+    const user = await User.findOne({
+      resetToken: token,
+      resetTokenExpiry: { $gt: Date.now() }
+    });
+    if (!user) {
+      return res.status(400).json({ message: "Invalid or expired token" });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetToken = undefined;
+    user.resetTokenExpiry = undefined;
+    await user.save();
+
+    res.json({ message: "Password reset successful" });
+  } catch (err) {
+    console.error("Reset password error:", err);
+    res.status(500).json({ message: "Password reset failed" });
+  }
+};
+
+module.exports = { loginUser, forgotPassword, resetPassword };

@@ -258,6 +258,11 @@ ELMS-DevOps/
 
 ### Authentication Endpoints
 
+#### Unified Auth (All Roles)
+- `POST /api/auth/login` - Unified login user
+- `POST /api/auth/forgot-password` - Unified password reset request (all roles)
+- `POST /api/auth/reset-password/:token` - Unified password reset update (all roles)
+
 #### Admin
 - `POST /api/admin/create` - Create admin account
 - `POST /api/admin/login` - Admin login

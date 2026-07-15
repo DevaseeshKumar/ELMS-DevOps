@@ -13,26 +13,39 @@ const ForgotPassword = () => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Define the list of forgot password endpoints to check sequentially
-    const endpoints = [
-      "/api/admin/forgot-password",
-      "/api/hr/forgot-password",
-      "/api/employee/forgot-password"
-    ];
-
     let success = false;
     let message = "";
 
-    for (const endpoint of endpoints) {
-      try {
-        const url = `${import.meta.env.VITE_API_BASE_URL}${endpoint}`;
-        const res = await axios.post(url, { email });
-        success = true;
-        message = res.data.message || "Reset link sent! Check your email.";
-        break; // Stop at first successful request
-      } catch (err) {
-        // Keep checking other endpoints if it's user not found
-        message = err.response?.data?.message || "Error sending reset email";
+    try {
+      const url = `${import.meta.env.VITE_API_BASE_URL}/api/auth/forgot-password`;
+      const res = await axios.post(url, { email });
+      success = true;
+      message = res.data.message || "Reset link sent! Check your email.";
+    } catch (err) {
+      // If the unified endpoint is implemented (returns a specific JSON error message), do not fall back.
+      if (err.response && err.response.data && err.response.data.message) {
+        success = false;
+        message = err.response.data.message;
+      } else {
+        // Fallback: Define the list of forgot password endpoints to check sequentially
+        const endpoints = [
+          "/api/admin/forgot-password",
+          "/api/hr/forgot-password",
+          "/api/employee/forgot-password"
+        ];
+
+        for (const endpoint of endpoints) {
+          try {
+            const url = `${import.meta.env.VITE_API_BASE_URL}${endpoint}`;
+            const res = await axios.post(url, { email });
+            success = true;
+            message = res.data.message || "Reset link sent! Check your email.";
+            break; // Stop at first successful request
+          } catch (fallbackErr) {
+            // Keep checking other endpoints if it's user not found
+            message = fallbackErr.response?.data?.message || "Error sending reset email";
+          }
+        }
       }
     }
 
