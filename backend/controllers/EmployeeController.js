@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const { getCache, setCache, delCache, delCacheByPrefix } = require("../utils/cache");
 const Leave = require("../models/Leave");
 const bcrypt = require("bcryptjs");
 const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
@@ -89,6 +90,9 @@ const forgotPasswordEmployee = async (req, res) => {
     employee.resetToken = token;
     employee.resetTokenExpiry = expiry;
     await employee.save();
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
+    await delCache(`cache:employee:${req.session.user._id}`);
 
     await sendPasswordResetEmail(email, token, "employee");
 
@@ -155,6 +159,7 @@ const applyLeave = async (req, res) => {
     });
 
     await leave.save();
+    await delCacheByPrefix("cache:leaves");
 
     try {
       const staff = await User.find({ role: { $in: ["admin", "hr"] } });
@@ -203,7 +208,12 @@ const getMyLeaves = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const key = `cache:leaves:employee:${req.session.user._id}`;
+    const cached = await getCache(key);
+    if (cached) return res.json(cached);
+
     const leaves = await Leave.find({ employee: req.session.user._id }).sort({ createdAt: -1 });
+    await setCache(key, leaves, 300);
     res.json(leaves);
   } catch (err) {
     console.error("Error fetching employee leaves:", err);
@@ -218,11 +228,16 @@ const getMyProfile = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const key = `cache:employee:${req.session.user._id}`;
+    const cached = await getCache(key);
+    if (cached) return res.json(cached);
+
     const employee = await User.findOne({ _id: req.session.user._id, role: "employee" }).select("-password -resetToken -resetTokenExpiry");
     if (!employee) {
       return res.status(404).json({ message: "Employee not found" });
     }
 
+    await setCache(key, employee, 300);
     res.json(employee);
   } catch (err) {
     console.error("Get Profile Error:", err);
@@ -281,6 +296,9 @@ const updateMyProfile = async (req, res) => {
     if (department) employee.department = department;
 
     await employee.save();
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
+    await delCache(`cache:employee:${req.session.user._id}`);
 
     res.json({ message: "Profile updated successfully" });
   } catch (err) {
@@ -307,6 +325,9 @@ const uploadEmployeeProfilePicture = async (req, res) => {
 
     employee.profileImage = `/uploads/profile-pictures/${req.file.filename}`;
     await employee.save();
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
+    await delCache(`cache:employee:${req.session.user._id}`);
 
     res.status(200).json({
       message: "Profile picture uploaded successfully",
@@ -332,6 +353,9 @@ const removeEmployeeProfilePicture = async (req, res) => {
 
     employee.profileImage = undefined;
     await employee.save();
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
+    await delCache(`cache:employee:${req.session.user._id}`);
 
     res.json({ message: "Profile picture removed" });
   } catch (err) {

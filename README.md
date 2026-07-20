@@ -33,6 +33,9 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - **Smart Analytics**: Data-driven insights into leave patterns and trends
 - **Multi-role Support**: Separate dashboards for Employees, HR, and Administrators
 - **Audit-ready Reports**: Export capabilities for compliance and record-keeping
+- **Security**: Built with secure authentication, refresh tokens, and automated email notifications.
+- **Local AI Chatbot**: Interactive glassmorphic chatbot helper answering leave policy questions and system guides using profile metadata.
+- **Redis Caching**: High-performance caching on GET APIs with clean auto-invalidations on write operations.
 
 ---
 
@@ -42,6 +45,19 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - Automatic capture of latitude, longitude, and IP address during leave application
 - Google Maps integration for location verification
 - Helps monitor remote work locations and application authenticity
+
+### 🤖 Local Assistant Chatbot
+- Floating glassmorphic assistant widget in the bottom-right corner of the app.
+- Powered by a local intent-matching engine to solve leave guidelines, password issues, and help inquiries.
+- Personalizes greetings and responses using user session data (role, department, employee ID).
+- Persists conversation logs in `sessionStorage` to survive page refreshes, with account isolation features.
+- Fully compatible with the system's dark and light UI themes.
+
+### ⚡ Performance & Caching (Redis)
+- Injected caching layer using a Dockerized Redis service (`redis:alpine`).
+- Centralized `cache.js` manager that falls back gracefully to MongoDB if Redis is offline.
+- Real-time invalidations on write operations (approve, apply, delete) to keep data consistent.
+- Dynamic key namespace matching query filters (e.g. `cache:leaves:admin:*`, `cache:employees:hr`).
 
 ### 📧 Email Notifications
 - Automated email alerts for leave approvals and rejections
@@ -53,12 +69,13 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - Leave trend analysis and team utilization metrics
 - Export to PDF and Excel for auditing and compliance
 
-### 🔐 Security Features
-- Session-based authentication with secure cookies
-- Password hashing using bcrypt
-- Input validation, sanitization, and sensitive data redaction in audit logs
-- CORS protection and environment-based configuration
-- API and Authentication rate-limiting middlewares to prevent abuse
+### 🔐 Security & Refresh Tokens
+- Session-based authentication using double JSON Web Tokens (JWT).
+- Access Token (`token`) expires in 15 minutes.
+- Refresh Token (`refreshToken`) is stored in an HTTP-only, secure cookie and logged in MongoDB.
+- Axios auto-refresh interceptor handles silent refresh calls without logging out active users.
+- Input validation, sanitization, and sensitive data redaction in audit logs.
+- API and Authentication rate-limiting middlewares to prevent abuse.
 
 ### 💬 Real-Time Messaging & Collaboration
 - Instant messaging between Admins, HRs, and Employees
@@ -101,7 +118,7 @@ ELMS is a modern leave management solution built to enhance organizational effic
 
 ### Frontend
 - **Framework**: React 19
-- **Styling**: Tailwind CSS
+- **Styling**: Tailwind CSS, Vanilla CSS
 - **HTTP Client**: Axios
 - **Charts**: Recharts
 - **Notifications**: React Toastify
@@ -114,14 +131,15 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - **Runtime**: Node.js 18+
 - **Framework**: Express.js
 - **Database**: MongoDB with Mongoose ODM
-- **Authentication**: JSON Web Tokens (JWT) inside secure httpOnly Cookies with 15-minute expiration
+- **Cache**: Redis (`redis` NPM package, Docker backend)
+- **Authentication**: JWT & secure HTTP-only Cookies with 15-minute access expiration & 7-day refresh cycles
 - **Password Hashing**: bcryptjs
 - **Email**: Nodemailer
 - **File Upload**: Multer
 - **Environment**: dotenv
 
 ### DevOps
-- **Containerization**: Docker
+- **Containerization**: Docker (Docker Compose for application & Redis service)
 - **CI/CD**: Jenkins
 - **Deployment**: Render
 - **Version Control**: Git
@@ -133,11 +151,11 @@ ELMS is a modern leave management solution built to enhance organizational effic
 ```
 ELMS-DevOps/
 ├── backend/
-│   ├── controllers/        # Business logic (Admin, HR, Employee)
-│   ├── models/            # MongoDB schemas
+│   ├── controllers/        # Business logic (Admin, HR, Employee, Chatbot)
+│   ├── models/            # MongoDB schemas (User, Leave, AuditLog, Notification)
 │   ├── routes/            # API route definitions
 │   ├── middleware/        # Authentication, validation, upload
-│   ├── utils/             # Helper functions (email, tokens, constants)
+│   ├── utils/             # Helper functions (email, tokens, cache)
 │   ├── uploads/           # File storage for profile pictures
 │   ├── .env               # Environment variables
 │   ├── server.js          # Express server entry point
@@ -145,9 +163,9 @@ ELMS-DevOps/
 │
 ├── frontend/
 │   ├── src/
-│   │   ├── components/    # Reusable UI components
-│   │   ├── pages/         # Route-based page components
-│   │   ├── hooks/         # Custom React hooks
+│   │   ├── components/    # Reusable UI components (Navbars, Card, ChatbotWidget)
+│   │   ├── pages/         # Route-based pages (About, Help, Support, Dashboards)
+│   │   ├── hooks/         # Custom React hooks (useSession, role wrappers)
 │   │   ├── assets/        # Static assets
 │   │   └── main.jsx       # React entry point
 │   ├── public/            # Public assets
@@ -156,6 +174,7 @@ ELMS-DevOps/
 │   ├── vite.config.js
 │   └── package.json
 │
+├── docker-compose.yml     # Docker Compose for app services & Redis
 ├── .gitignore
 ├── render.yaml            # Render deployment config
 ├── Dockerfile             # Docker configuration
@@ -170,10 +189,11 @@ ELMS-DevOps/
 
 - Node.js 18+ and npm
 - MongoDB 6+ (local or Atlas)
+- Docker (for running the Redis caching instance)
 - Git
 - Gmail account (for email notifications)
 
-### Installation
+### Installation & Launching
 
 1. **Clone the repository**
    ```bash
@@ -181,7 +201,14 @@ ELMS-DevOps/
    cd ELMS-DevOps
    ```
 
-2. **Backend Setup**
+2. **Docker Caching Setup (Redis)**
+   Start the Redis caching container in the background:
+   ```bash
+   docker compose up -d
+   ```
+   *Note: If Redis is offline, the backend falls back gracefully to MongoDB.*
+
+3. **Backend Setup**
    ```bash
    cd backend
    npm install
@@ -191,6 +218,8 @@ ELMS-DevOps/
    ```env
    mongodburl=your_mongodb_connection_string
    SESSION_SECRET=your_secure_session_secret
+   JWT_SECRET=your_jwt_signing_secret
+   REDIS_URL=redis://localhost:6379
    EMAIL_USER=your_gmail_address
    EMAIL_PASS=your_gmail_app_password
    FRONTEND_URL=http://localhost:5173
@@ -204,15 +233,10 @@ ELMS-DevOps/
    ```
    Backend will run on `http://localhost:8000`
 
-3. **Frontend Setup**
+4. **Frontend Setup**
    ```bash
-   cd frontend
+   cd ../frontend
    npm install
-   ```
-
-   Create a `.env` file in the `frontend` directory:
-   ```env
-   VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
    ```
 
    Start the development server:
@@ -221,7 +245,7 @@ ELMS-DevOps/
    ```
    Frontend will run on `http://localhost:5173`
 
-4. **Access the Application**
+5. **Access the Application**
    - Open your browser and navigate to `http://localhost:5173`
    - Create an admin account to get started
 
@@ -235,6 +259,8 @@ ELMS-DevOps/
 |----------|-------------|---------|
 | `mongodburl` | MongoDB connection string | `mongodb://localhost:27017/elms` |
 | `SESSION_SECRET` | Secret key for session encryption | `your-super-secret-key-here` |
+| `JWT_SECRET` | Token signature seed | `your-jwt-signing-secret` |
+| `REDIS_URL` | Redis endpoint | `redis://localhost:6379` |
 | `EMAIL_USER` | Gmail address for notifications | `your-email@gmail.com` |
 | `EMAIL_PASS` | Gmail app password | `your-16-char-app-password` |
 | `FRONTEND_URL` | Frontend URL for CORS and emails | `http://localhost:5173` |
@@ -260,6 +286,8 @@ ELMS-DevOps/
 
 #### Unified Auth (All Roles)
 - `POST /api/auth/login` - Unified login user
+- `GET /api/auth/me` - Retrieve profile info based on token
+- `POST /api/auth/refresh` - Request a new access token using refresh cookie
 - `POST /api/auth/forgot-password` - Unified password reset request (all roles)
 - `POST /api/auth/reset-password/:token` - Unified password reset update (all roles)
 
@@ -279,6 +307,9 @@ ELMS-DevOps/
 - `POST /api/employee/login` - Employee login
 - `POST /api/employee/forgot-password` - Request password reset
 - `POST /api/employee/reset-password/:token` - Reset password
+
+### Chatbot Endpoint
+- `POST /api/chatbot/ask` - Send query and user details to get personalized local answers
 
 ### Leave Management
 
@@ -351,39 +382,22 @@ The project supports Jenkins for continuous integration and deployment. Configur
 
 ## 🔄 Recent Changes & Architecture Updates
 
-This project recently transitioned from memory-stored Express sessions to secure, stateless **JWT Cookie-based Authentication**:
-- **Authentication tokens** are signed using `jsonwebtoken` and stored inside a client browser cookie (`token`) with the `httpOnly` and `sameSite: "lax"` properties.
-- **Token expiration** is strictly set to **15 minutes**.
-- **Automated Redirects**: Front-end custom React hooks (`useAdminSession.jsx`, `useEmployeeSession.jsx`, `useHRSession.jsx`) detect HTTP `401 Unauthorized` responses and route the client back to `/login` with warning toast notifications.
-- **De-duplication**: Replaced redundant auth screens with a single unified `/login` page and a sequential checker matching roles automatically.
+### ⚡ Redis Caching Layer
+GET endpoints in the backend (leaves lists, HRs lists, employee lists, and audit logs) are now cached in Redis to achieve instant response times. Write operations invalidate relevant namespace keys dynamically, while connection issues handle gracefully with silent MongoDB fallbacks.
 
-### 🌟 New Features & Middleware Implementations (DevOps Ready)
+### 🔑 Double JWT HTTP-Only Cookies & Refresh Tokens
+Switched Express memory sessions to stateless HTTP-Only cookies. A short-lived 15m `token` secures api requests, and a 7d `refreshToken` safely logged in MongoDB handles silent background token updates using custom axios interceptors in the frontend.
 
-1. **Real-Time Interactive Messaging**:
-   - Built a secure inter-role message system using custom REST routes.
-   - Integrated `multer` to handle secure file uploads (`uploads/message-files/`) with strict original filename sanitization and safe serving for downloads.
-   - Built frontend `Messages.jsx` to render real-time-like updates, profile context, and downloadable attachments.
+### 👥 Consolidated Session Hook (`useSession.jsx`)
+Unified Employee, HR, and Admin user states into a single `useSession` hook querying `/api/auth/me`. Legacy hooks wrap `useSession` to prevent breaking changes on dashboard page templates.
 
-2. **Persistent Notification Dropdowns & Dedicated History View**:
-   - Redesigned header navbar widget templates across `AdminNavbar`, `HRNavbar`, and `EmployeeNavbar` to fetch active notifications, update unread state indicators, and offer one-click "Clear All".
-   - Implemented `NotificationHistory.jsx` leveraging dynamic pathname queries to auto-mount correct layout containers (sidebar/headers/footers) based on current roles.
-   - Added permanent delete operations utilizing backend standard DELETE request mappings, supported by user-facing visual `react-toastify` response alerts.
+### 🤖 Local Assistant Chatbot
+Integrated a fully custom chatbot helper using local keyword/intent recognition. It personalizes answers based on the client username, role, department, and ID, and retains active conversations in `sessionStorage` across page refreshes.
 
-3. **Rate Limiting & Threat Mitigation**:
-   - Added custom rate-limiter express configurations using `express-rate-limit` inside `middleware/rateLimiter.js`.
-   - Setup `authLimiter` allowing maximum 300 sequential authentications within 15 minutes before temporary client block (429 status code), preventing brute-force attacks on credentials.
-   - Set up `apiLimiter` applying general usage thresholds across general operations.
-
-4. **Expanded Native Node.js Test Runner Suite**:
-   - Integrated native test runner module (`node:test`) under `backend/tests/` to avoid external dependencies.
-   - Expanded coverage with `tests/notification.test.js` validating authentication checks, read status alterations, and deletion outcomes using mock requests and responses.
-
-5. **Premium Leave Balance Dashboard (Doughnut Progress)**:
-   - Designed custom SVG-based circular progress doughnut widgets showing exact Taken vs. Allowed balances for Earned, Sick, and Casual leaves on the Employee Dashboard.
-   
-6. **Automated Holiday Calendar Sync & Day Exclusions**:
-   - Added automated weekend and holiday filters that exclude non-working days from leave calculations when applying for leaves and tabulating summaries.
-   - Synchronized corporate public holiday records to dynamically overlay on the interactive Leave History calendar.
+### 🎨 Design & Accessibility Enhancements
+- Expanded multi-column rich footer with system services checks.
+- Redesigned static Help, About, and Inquiry pages using custom inline SVGs and clean layouts.
+- Circular progress indicators detailing leave balances.
 
 ---
 
@@ -465,4 +479,3 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 For support, open an issue in the GitHub repository.
 
 ---
-

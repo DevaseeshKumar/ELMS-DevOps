@@ -6,6 +6,7 @@ import { useAdminSession } from "../hooks/useAdminSession";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 
 const AdminProfile = () => {
   const { admin, loading } = useAdminSession();
@@ -202,7 +203,7 @@ const AdminProfile = () => {
     }
   };
 
-  if (loading || !formData.email) return <p className="p-6">Loading...</p>;
+  if (loading || !formData.email) return <LoadingScreen />;
 
   return (
     <div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import EmployeeNavbar from "../components/EmployeeNavbar";
+import LoadingScreen from "../components/LoadingScreen";
 import { useEmployeeSession } from "../hooks/useEmployeeSession";
 import axios from "axios";
 import {
@@ -240,7 +241,7 @@ const EmployeeDashboard = () => {
     if (employee) fetchLeaveStats();
   }, [employee]);
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading) return <LoadingScreen />;
   if (!employee) return null;
 
   const remainingEarned = maxEarned - leaveStats.earnedTaken - leaveStats.pendingEarned;

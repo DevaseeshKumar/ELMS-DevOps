@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const { getCache, setCache, delCache, delCacheByPrefix } = require("../utils/cache");
 const bcrypt = require("bcryptjs");
 const Leave = require("../models/Leave");
 const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
@@ -119,6 +120,9 @@ const forgotPasswordHR = async (req, res) => {
     hr.resetToken = token;
     hr.resetTokenExpiry = expiry;
     await hr.save();
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${req.session.hrId}`);
 
     await sendPasswordResetEmail(email, token, "hr");
 
@@ -159,8 +163,22 @@ const resetPasswordHR = async (req, res) => {
 };
 
 // ✅ HR Logout
-const logoutHR = (req, res) => {
+const logoutHR = async (req, res) => {
   try {
+    const jwt = require("jsonwebtoken");
+    const refreshToken = req.cookies?.refreshToken;
+    if (refreshToken) {
+      try {
+        const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);
+        await User.updateOne(
+          { _id: decoded._id },
+          { $pull: { refreshTokens: { token: refreshToken } } }
+        );
+      } catch (err) {
+        // Ignore if token is invalid
+      }
+    }
+
     recordAuditLog(req, {
       eventType: "auth.logout",
       action: "HR logout",
@@ -172,7 +190,14 @@ const logoutHR = (req, res) => {
     });
     req.auditEventHandled = true;
 
-    res.clearCookie("token");
+    const cookieOptions = {
+      httpOnly: true,
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production",
+    };
+
+    res.clearCookie("token", cookieOptions);
+    res.clearCookie("refreshToken", cookieOptions);
     res.json({ message: "HR logged out" });
   } catch (err) {
     console.error("Logout error:", err);
@@ -187,11 +212,16 @@ const getHRProfile = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const hrCacheKey = `cache:hr:${req.session.hrId}`;
+    const cachedHr = await getCache(hrCacheKey);
+    if (cachedHr) return res.json(cachedHr);
+
     const hr = await User.findOne({ _id: req.session.hrId, role: "hr" }).select("-password");
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
 
+    await setCache(hrCacheKey, hr, 300);
     res.json(hr);
   } catch (err) {
     console.error("Get HR profile error:", err);
@@ -247,6 +277,9 @@ const updateHRProfile = async (req, res) => {
     if (department) hr.department = department;
 
     await hr.save();
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${req.session.hrId}`);
     res.json({ message: "HR profile updated" });
   } catch (err) {
     console.error("Update HR profile error:", err);
@@ -260,6 +293,10 @@ const getHRLeaveRequests = async (req, res) => {
     if (!req.session?.hrId) {
       return res.status(401).json({ message: "Not logged in" });
     }
+
+    const leavesCacheKey = `cache:leaves:hr:${req.query.status || ""}:${req.query.department || ""}:${req.query.search || ""}`;
+    const cachedLeaves = await getCache(leavesCacheKey);
+    if (cachedLeaves) return res.json(cachedLeaves);
 
     const filter = {};
     if (req.query.status) {
@@ -288,6 +325,7 @@ const getHRLeaveRequests = async (req, res) => {
       );
     }
 
+    await setCache(leavesCacheKey, leaves, 300);
     res.json(leaves);
   } catch (err) {
     console.error("HR Leave Fetch Error:", err);
@@ -329,6 +367,7 @@ const handleHRLeave = async (req, res) => {
     }
 
     await leave.save();
+    await delCacheByPrefix("cache:leaves");
     await sendLeaveDecisionEmail(leave, action, reason);
 
     res.json({ message: `Leave ${action.toLowerCase()} and email sent` });
@@ -345,7 +384,12 @@ const hrgetAllEmployees = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const key = "cache:employees:hr";
+    const cached = await getCache(key);
+    if (cached) return res.json(cached);
+
     const employees = await User.find({ role: "employee" });
+    await setCache(key, employees, 300);
     res.json(employees);
   } catch (err) {
     console.error("Error fetching employees:", err);
@@ -371,6 +415,9 @@ const uploadHRProfilePicture = async (req, res) => {
 
     hr.profileImage = `/uploads/profile-pictures/${req.file.filename}`;
     await hr.save();
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${req.session.hrId}`);
 
     res.status(200).json({
       message: "Profile picture uploaded successfully",
@@ -396,6 +443,9 @@ const removeHRProfilePicture = async (req, res) => {
 
     hr.profileImage = undefined;
     await hr.save();
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${req.session.hrId}`);
 
     res.json({ message: "Profile picture removed" });
   } catch (err) {

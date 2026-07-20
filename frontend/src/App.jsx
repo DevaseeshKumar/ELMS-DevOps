@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import axios from "axios";
 import Home from "./pages/Home";
@@ -35,10 +35,14 @@ import EmailSupport from './pages/EmailSupport';
 import ReportBug from './pages/ReportBug';
 import Support from "./pages/Support";
 import Help from "./pages/Help";
+import PrivacyPolicy from "./pages/Privacy";
+import TermsOfService from "./pages/Terms";
+import SystemGuidelines from "./pages/Guidelines";
 import NotFoundTV from "./pages/NotFoundTV";
 import Messages from "./pages/Messages";
 import NotificationHistory from "./pages/NotificationHistory";
 import LeaveCalendar from "./pages/LeaveCalendar";
+import ChatbotWidget from "./components/ChatbotWidget";
 
 const getAuditSessionId = () => {
   if (typeof window === "undefined") return null;
@@ -54,6 +58,7 @@ const getAuditSessionId = () => {
 
 function RouteAuditTracker() {
   const location = useLocation();
+  const navigate = useNavigate();
   // Tracks the current visit: generates a new ID only when the route actually changes.
   // Persists across React StrictMode re-renders so duplicate effects reuse the same visitId.
   const visitRef = useRef({ route: "", id: "" });
@@ -95,6 +100,20 @@ function RouteAuditTracker() {
   }, [location.pathname]);
 
   useEffect(() => {
+    let isRefreshing = false;
+    let failedQueue = [];
+
+    const processQueue = (error, token = null) => {
+      failedQueue.forEach((prom) => {
+        if (error) {
+          prom.reject(error);
+        } else {
+          prom.resolve();
+        }
+      });
+      failedQueue = [];
+    };
+
     // Intercept Axios requests
     const requestInterceptor = axios.interceptors.request.use((config) => {
       const sessionId = getAuditSessionId();
@@ -107,6 +126,55 @@ function RouteAuditTracker() {
       config.headers["X-Audit-Visit-Id"] = visitId;
       return config;
     });
+
+    // Intercept Axios responses globally to handle 401 and refresh token silently
+    const responseInterceptor = axios.interceptors.response.use(
+      (response) => response,
+      async (error) => {
+        const originalRequest = error.config;
+
+        if (error.response?.status === 401 && !originalRequest._retry) {
+          // If already on /login, don't try to refresh
+          if (window.location.pathname === "/login") {
+            return Promise.reject(error);
+          }
+
+          if (isRefreshing) {
+            return new Promise((resolve, reject) => {
+              failedQueue.push({ resolve, reject });
+            })
+              .then(() => axios(originalRequest))
+              .catch((err) => Promise.reject(err));
+          }
+
+          originalRequest._retry = true;
+          isRefreshing = true;
+
+          try {
+            await axios.post(
+              (import.meta.env.VITE_API_BASE_URL || "") + "/api/auth/refresh",
+              {},
+              { withCredentials: true }
+            );
+            isRefreshing = false;
+            processQueue(null);
+            return axios(originalRequest);
+          } catch (refreshError) {
+            isRefreshing = false;
+            processQueue(refreshError);
+            
+            // Refresh failed: clear session cache and redirect
+            localStorage.removeItem("elms_session");
+            navigate("/login", {
+              state: { message: "Session expired. Please login again." },
+              replace: true,
+            });
+            return Promise.reject(refreshError);
+          }
+        }
+        return Promise.reject(error);
+      }
+    );
 
     // Intercept window.fetch requests globally
     const originalFetch = window.fetch;
@@ -149,14 +217,29 @@ function RouteAuditTracker() {
         if (!init.headers["X-Audit-Visit-Id"]) init.headers["X-Audit-Visit-Id"] = visitId;
       }
 
-      return originalFetch.apply(this, arguments);
+      try {
+        const res = await originalFetch.apply(this, arguments);
+        if (res.status === 401) {
+          if (window.location.pathname !== "/login") {
+            localStorage.removeItem("elms_session");
+            navigate("/login", {
+              state: { message: "Session expired. Please login again." },
+              replace: true,
+            });
+          }
+        }
+        return res;
+      } catch (err) {
+        throw err;
+      }
     };
 
     return () => {
       axios.interceptors.request.eject(requestInterceptor);
+      axios.interceptors.response.eject(responseInterceptor);
       window.fetch = originalFetch;
     };
-  }, []);
+  }, [navigate]);
 
   return null;
 }
@@ -220,11 +303,17 @@ export default function App() {
           <Route path="/support" element={<Support />} />
           <Route path="/report-bug" element={<ReportBug />} />
           <Route path="/help" element={<Help />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+          <Route path="/terms-of-service" element={<TermsOfService />} />
+          <Route path="/guidelines" element={<SystemGuidelines />} />
           <Route path="*" element={<NotFoundTV />} />
         </Routes>
 
         {/* Global ToastContainer (always active) */}
         <ToastContainer position="top-right" autoClose={3000} theme="colored" />
+        
+        {/* Global Chatbot Assistant Widget */}
+        <ChatbotWidget />
       </div>
     </BrowserRouter>
   );

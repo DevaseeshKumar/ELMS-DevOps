@@ -6,6 +6,7 @@ import Avatar from "../components/Avatar";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 
 const UpdateEmployee = () => {
   const { admin, loading } = useAdminSession();
@@ -93,7 +94,7 @@ const UpdateEmployee = () => {
     }
   };
 
-  if (loading || !formData) return <p className="p-6">Loading...</p>;
+  if (loading || !formData) return <LoadingScreen />;
 
   return (
     <div>

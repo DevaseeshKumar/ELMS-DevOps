@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useEmployeeSession } from "../hooks/useEmployeeSession";
 import EmployeeNavbar from "../components/EmployeeNavbar";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { FaCalendarAlt } from "react-icons/fa";
@@ -106,7 +107,7 @@ const LeaveCalendar = () => {
     if (employee) fetchLeaves();
   }, [employee, loading, navigate]);
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading) return <LoadingScreen />;
   if (!employee) return null;
 
   return (

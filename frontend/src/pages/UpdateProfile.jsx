@@ -6,6 +6,7 @@ import Avatar from "../components/Avatar";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 
 const UpdateProfile = () => {
   const { employee, loading } = useEmployeeSession();
@@ -149,7 +150,7 @@ const UpdateProfile = () => {
     }
   };
 
-  if (loading || !profile) return <p className="p-6">Loading...</p>;
+  if (loading || !profile) return <LoadingScreen />;
 
   return (
     <div>

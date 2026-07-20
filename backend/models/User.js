@@ -87,7 +87,13 @@ const userSchema = new mongoose.Schema({
   },
   resetTokenExpiry: {
     type: Date
-  }
+  },
+  refreshTokens: [
+    {
+      token: { type: String, required: true },
+      expiresAt: { type: Date, required: true }
+    }
+  ]
 }, { timestamps: true });
 
 module.exports = mongoose.model("User", userSchema);

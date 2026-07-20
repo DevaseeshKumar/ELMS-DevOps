@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 import { useAdminSession } from "../hooks/useAdminSession";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import LoadingScreen from "../components/LoadingScreen";
 
 const emptyCounts = { Admin: 0, HR: 0, Employee: 0, Guest: 0 };
 
@@ -530,7 +531,7 @@ const AuditLogs = () => {
   }
 
   if (loading) {
-    return <p className="p-6">Loading...</p>;
+    return <LoadingScreen />;
   }
 
   if (!loading && !admin) {

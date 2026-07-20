@@ -61,6 +61,7 @@ const contactRoutes = require("./routes/contactRoutes");
 const authRoutes = require("./routes/authRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const messageRoutes = require("./routes/messageRoutes");
+const chatbotRoutes = require("./routes/chatbotRoutes");
 
 app.post("/api/audit/route-visit", async (req, res) => {
   try {
@@ -80,6 +81,7 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/chatbot", chatbotRoutes);
 // app.get("/", (req, res) => {
 //   res.sendFile(path.join(__dirname, "loader.html"));
 // });

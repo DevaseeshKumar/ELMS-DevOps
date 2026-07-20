@@ -1,5 +1,7 @@
 // routes/EmployeeRoutes.js
 const express = require("express");
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
 const upload = require("../middleware/uploadMiddleware");
 const router = express.Router();
@@ -32,7 +34,21 @@ router.get("/me", authorize("employee"), getLoggedInEmployee);
 router.get("/my-profile", authorize("employee"), getMyProfile);
 router.put("/my-profile", authorize("employee"), validateProfileUpdate, updateMyProfile);
 router.get("/my-leaves", authorize("employee"), getMyLeaves);
+
 router.post("/logout", async (req, res) => {
+  const refreshToken = req.cookies?.refreshToken;
+  if (refreshToken) {
+    try {
+      const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);
+      await User.updateOne(
+        { _id: decoded._id },
+        { $pull: { refreshTokens: { token: refreshToken } } }
+      );
+    } catch (err) {
+      // Ignore if token is invalid
+    }
+  }
+
   await recordAuditLog(req, {
     eventType: "auth.logout",
     action: "Employee logout",
@@ -44,9 +60,17 @@ router.post("/logout", async (req, res) => {
   });
   req.auditEventHandled = true;
 
-  res.clearCookie("token");
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    secure: process.env.NODE_ENV === "production",
+  };
+
+  res.clearCookie("token", cookieOptions);
+  res.clearCookie("refreshToken", cookieOptions);
   res.json({ message: "Logged out successfully" });
 });
+
 router.post(
   "/upload-profile-picture",
   authorize("employee"),
@@ -59,6 +83,5 @@ router.delete(
   authorize("employee"),
   removeEmployeeProfilePicture
 );
-
 
 module.exports = router;

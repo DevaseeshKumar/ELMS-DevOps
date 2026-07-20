@@ -1,5 +1,7 @@
 const express = require("express");
 const router = express.Router();
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 const upload = require("../middleware/uploadMiddleware");
 const {
   createAdmin,
@@ -49,6 +51,19 @@ router.post("/reset-password/:token", authLimiter, resetPassword);
 router.get("/my-profile", authorize("admin"), getAdminProfile);
 router.put("/my-profile", authorize("admin"), validateProfileUpdate, updateAdminProfile);
 router.post("/logout", async (req, res) => {
+  const refreshToken = req.cookies?.refreshToken;
+  if (refreshToken) {
+    try {
+      const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);
+      await User.updateOne(
+        { _id: decoded._id },
+        { $pull: { refreshTokens: { token: refreshToken } } }
+      );
+    } catch (err) {
+      // Ignore if token is invalid
+    }
+  }
+
   await recordAuditLog(req, {
     eventType: "auth.logout",
     action: "Admin logout",
@@ -60,7 +75,14 @@ router.post("/logout", async (req, res) => {
   });
   req.auditEventHandled = true;
 
-  res.clearCookie("token");
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    secure: process.env.NODE_ENV === "production",
+  };
+
+  res.clearCookie("token", cookieOptions);
+  res.clearCookie("refreshToken", cookieOptions);
   res.json({ message: "Logout successful" });
 });
 // in AdminRoutes.js

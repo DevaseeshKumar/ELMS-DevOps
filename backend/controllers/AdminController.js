@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const { getCache, setCache, delCache, delCacheByPrefix } = require("../utils/cache");
 const Leave = require("../models/Leave");
 const bcrypt = require("bcryptjs");
 const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
@@ -155,7 +156,12 @@ const getPendingHRs = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const cacheKey = "cache:hrs:pending";
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const hrs = await User.find({ role: "hr", isApproved: false });
+    await setCache(cacheKey, hrs, 300);
     res.json(hrs);
   } catch (err) {
     console.error("Fetch pending HRs error:", err);
@@ -200,6 +206,9 @@ const updateHRApproval = async (req, res) => {
       await User.deleteOne({ _id: id, role: "hr" });
     }
 
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${id}`);
     res.json({
       message: `HR ${approve ? "approved successfully" : "rejected and removed"}`
     });
@@ -238,6 +247,8 @@ const addEmployee = async (req, res) => {
     });
 
     await newEmp.save();
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
     
     try {
       await sendEmployeeWelcomeEmail(email, username, token);
@@ -289,6 +300,7 @@ const handleLeave = async (req, res) => {
     }
 
     await leave.save();
+    await delCacheByPrefix("cache:leaves");
     try {
       await sendLeaveDecisionEmail(leave, action, reason);
     } catch (mailErr) {
@@ -308,6 +320,10 @@ const getAllLeaveRequests = async (req, res) => {
     if (!req.session?.admin) {
       return res.status(401).json({ message: "Not logged in" });
     }
+
+    const leavesCacheKey = `cache:leaves:admin:${req.query.status || ""}:${req.query.department || ""}:${req.query.search || ""}`;
+    const cachedLeaves = await getCache(leavesCacheKey);
+    if (cachedLeaves) return res.json(cachedLeaves);
 
     const filter = {};
     if (req.query.status) {
@@ -336,6 +352,7 @@ const getAllLeaveRequests = async (req, res) => {
       );
     }
 
+    await setCache(leavesCacheKey, leaves, 300);
     res.json(leaves);
   } catch (err) {
     console.error("Error fetching leave requests:", err);
@@ -449,7 +466,12 @@ const getAllHRs = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const cacheKey = "cache:hrs";
+    const cached = await getCache(cacheKey);
+    if (cached) return res.status(200).json(cached);
+
     const hrs = await User.find({ role: "hr" });
+    await setCache(cacheKey, hrs, 300);
     res.status(200).json(hrs);
   } catch (err) {
     console.error("Error fetching HRs:", err);
@@ -469,6 +491,9 @@ const deleteHR = async (req, res) => {
       return res.status(404).json({ message: "HR not found" });
     }
 
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${req.params.id}`);
     res.json({ message: "HR deleted successfully" });
   } catch (err) {
     console.error("Delete HR error:", err);
@@ -507,6 +532,9 @@ const updateHRDetails = async (req, res) => {
       return res.status(404).json({ message: "HR not found" });
     }
 
+    await delCache("cache:hrs");
+    await delCache("cache:hrs:pending");
+    await delCache(`cache:hr:${req.params.id}`);
     res.json({ message: "HR updated successfully", hr });
   } catch (err) {
     console.error("Update HR error:", err);
@@ -521,11 +549,16 @@ const getSingleHR = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const hrCacheKey = `cache:hr:${req.params.id}`;
+    const cachedHr = await getCache(hrCacheKey);
+    if (cachedHr) return res.json(cachedHr);
+
     const hr = await User.findOne({ _id: req.params.id, role: "hr" });
     if (!hr) {
       return res.status(404).json({ message: "HR not found" });
     }
 
+    await setCache(hrCacheKey, hr, 300);
     res.json(hr);
   } catch (err) {
     console.error("Fetch HR error:", err);
@@ -540,7 +573,12 @@ const getAllEmployees = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const cacheKey = "cache:employees";
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const employees = await User.find({ role: "employee" });
+    await setCache(cacheKey, employees, 300);
     res.json(employees);
   } catch (err) {
     console.error("Error fetching employees:", err);
@@ -555,11 +593,16 @@ const getEmployeeById = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
+    const empCacheKey = `cache:employee:${req.params.id}`;
+    const cachedEmp = await getCache(empCacheKey);
+    if (cachedEmp) return res.json(cachedEmp);
+
     const employee = await User.findOne({ _id: req.params.id, role: "employee" });
     if (!employee) {
       return res.status(404).json({ message: "Employee not found" });
     }
 
+    await setCache(empCacheKey, employee, 300);
     res.json(employee);
   } catch (err) {
     console.error("Error fetching employee by ID:", err);
@@ -598,6 +641,9 @@ const updateEmployee = async (req, res) => {
       return res.status(404).json({ message: "Employee not found" });
     }
 
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
+    await delCache(`cache:employee:${req.params.id}`);
     res.json({ message: "Employee updated successfully", employee: updated });
   } catch (err) {
     console.error("Error updating employee:", err);
@@ -617,6 +663,9 @@ const deleteEmployee = async (req, res) => {
       return res.status(404).json({ message: "Employee not found" });
     }
 
+    await delCache("cache:employees");
+    await delCacheByPrefix("cache:employees:hr");
+    await delCache(`cache:employee:${req.params.id}`);
     res.json({ message: "Employee deleted successfully" });
   } catch (err) {
     console.error("Error deleting employee:", err);
@@ -683,6 +732,11 @@ const getAuditLogs = async (req, res) => {
     }
 
     const AuditLog = require("../models/AuditLog");
+
+    const auditCacheKey = `cache:audit_logs:${req.query.page || 1}:${req.query.limit || 50}:${req.query.actorRole || ""}:${req.query.eventType || ""}:${req.query.outcome || ""}:${req.query.search || ""}`;
+    const cachedAudit = await getCache(auditCacheKey);
+    if (cachedAudit) return res.json(cachedAudit);
+
     const pageValue = Number(req.query.page);
     const limitValue = Number(req.query.limit);
     const page = Math.max(Number.isFinite(pageValue) && pageValue > 0 ? Math.floor(pageValue) : 1, 1);
@@ -726,14 +780,16 @@ const getAuditLogs = async (req, res) => {
       }
     });
 
-    res.json({
+    const responseData = {
       logs,
       page,
       limit,
       total,
       counts,
       totalPages: Math.max(Math.ceil(total / limit), 1)
-    });
+    };
+    await setCache(auditCacheKey, responseData, 30);
+    res.json(responseData);
   } catch (err) {
     console.error("Fetch audit logs error:", err);
     res.status(500).json({ message: "Failed to fetch audit logs" });
@@ -785,6 +841,7 @@ const deleteAuditLogs = async (req, res) => {
     });
     req.auditEventHandled = true;
 
+    await delCacheByPrefix("cache:audit_logs");
     res.json({
       message: "Audit logs deleted successfully",
       deletedCount: result.deletedCount
@@ -839,6 +896,7 @@ const deleteLeaveRequestsRange = async (req, res) => {
     });
     req.auditEventHandled = true;
 
+    await delCacheByPrefix("cache:leaves");
     res.json({
       message: "Leave requests deleted successfully",
       deletedCount: result.deletedCount
@@ -872,6 +930,7 @@ const deleteLeaveById = async (req, res) => {
     });
     req.auditEventHandled = true;
 
+    await delCacheByPrefix("cache:leaves");
     res.json({ message: "Leave request deleted successfully" });
   } catch (err) {
     console.error("Delete leave by ID error:", err);

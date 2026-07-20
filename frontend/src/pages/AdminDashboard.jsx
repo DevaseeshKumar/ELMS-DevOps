@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminNavbar from "../components/AdminNavbar";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 
 import { useAdminSession } from "../hooks/useAdminSession";
 import { ToastContainer, toast } from "react-toastify";
@@ -248,7 +249,7 @@ const AdminDashboard = () => {
 
   // Show a loading or redirect message while session check is happening or if session expired
   if (loading) {
-    return <p className="p-6">Loading...</p>;
+    return <LoadingScreen />;
   }
 
   if (!loading && !admin) {

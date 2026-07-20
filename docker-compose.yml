@@ -9,8 +9,11 @@ services:
       - /app/node_modules
     env_file:
       - .env
+    environment:
+      - REDIS_URL=redis://redis:6379
     depends_on:
       - mongo
+      - redis
     command: npx nodemon server.js
     restart: unless-stopped
 
@@ -36,6 +39,13 @@ services:
       - "0:27017"  # random free host port → container:27017
     volumes:
       - mongo_data:/data/db
+    restart: unless-stopped
+
+  redis:
+    image: redis:alpine
+    container_name: redis_cache
+    ports:
+      - "6379:6379"
     restart: unless-stopped
 
 volumes:

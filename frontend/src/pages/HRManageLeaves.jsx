@@ -6,6 +6,7 @@ import HRNavbar from "../components/HRNavbar";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
@@ -196,7 +197,7 @@ const HRManageLeaves = () => {
     doc.save("LeaveRequests.pdf");
   };
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading) return <LoadingScreen />;
   if (!hr) return null;
 
   return (

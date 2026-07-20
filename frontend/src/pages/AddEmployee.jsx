@@ -6,6 +6,7 @@ import { useAdminSession } from "../hooks/useAdminSession";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 
 const AddEmployee = () => {
   const { admin, loading } = useAdminSession();
@@ -68,7 +69,7 @@ const AddEmployee = () => {
     }
   };
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading) return <LoadingScreen />;
   if (!admin) return null;
 
   return (

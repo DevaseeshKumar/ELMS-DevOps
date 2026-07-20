@@ -6,6 +6,7 @@ import EmployeeNavbar from "../components/EmployeeNavbar";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import {
@@ -179,7 +180,7 @@ const LeaveHistory = () => {
     return matchesStatus && matchesType;
   });
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading) return <LoadingScreen />;
   if (!employee) return null;
 
   return (

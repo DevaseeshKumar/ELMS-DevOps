@@ -6,6 +6,7 @@ import EmployeeNavbar from "../components/EmployeeNavbar";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 
 // ─── Public Holidays 2026/2027 ───────────────────────────────────────────────
 const PUBLIC_HOLIDAYS = [
@@ -186,7 +187,7 @@ useEffect(() => {
     }
   };
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading) return <LoadingScreen />;
   if (!employee) return null;
 
   return (

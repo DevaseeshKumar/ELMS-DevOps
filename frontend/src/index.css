@@ -299,3 +299,723 @@ button.bg-amber-600:hover {
 .dark .react-calendar__tile--active:enabled:focus {
   background-color: #0e7490 !important;
 }
+
+/* ==========================================
+   PREMIUM GLASSMORPHIC TOASTIFY CUSTOMIZATION
+   ========================================== */
+
+/* Toast Container positioning overrides */
+.Toastify__toast-container {
+  padding: 16px !important;
+}
+
+/* Base Toast Styles */
+.Toastify__toast {
+  border-radius: 16px !important;
+  font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif !important;
+  padding: 16px 20px !important;
+  font-weight: 500 !important;
+  font-size: 0.925rem !important;
+  line-height: 1.5 !important;
+  letter-spacing: -0.01em !important;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  overflow: hidden !important;
+}
+
+/* Base interactive transitions */
+.Toastify__toast:hover {
+  transform: translateY(-5px) scale(1.03) !important;
+}
+
+/* Light Mode Soft Glassmorphism */
+.Toastify__toast-theme--light,
+.Toastify__toast-theme--colored {
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+/* Dark Mode Soft Glassmorphism */
+.dark .Toastify__toast-theme--light,
+.dark .Toastify__toast-theme--colored,
+.Toastify__toast-theme--dark {
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+/* --- Status Color Definitions (Light Theme) --- */
+
+/* Success */
+.Toastify__toast-theme--colored.Toastify__toast--success,
+.Toastify__toast--success {
+  background: rgba(240, 253, 244, 0.85) !important;
+  border: 1.5px solid rgba(74, 222, 128, 0.4) !important;
+  color: #15803d !important;
+  box-shadow: 0 10px 25px -5px rgba(74, 222, 128, 0.2),
+              0 8px 16px -6px rgba(0, 0, 0, 0.05) !important;
+}
+/* Error */
+.Toastify__toast-theme--colored.Toastify__toast--error,
+.Toastify__toast--error {
+  background: rgba(254, 242, 242, 0.85) !important;
+  border: 1.5px solid rgba(248, 113, 113, 0.4) !important;
+  color: #b91c1c !important;
+  box-shadow: 0 10px 25px -5px rgba(248, 113, 113, 0.2),
+              0 8px 16px -6px rgba(0, 0, 0, 0.05) !important;
+}
+/* Warning */
+.Toastify__toast-theme--colored.Toastify__toast--warning,
+.Toastify__toast--warning {
+  background: rgba(254, 243, 199, 0.85) !important;
+  border: 1.5px solid rgba(251, 191, 36, 0.4) !important;
+  color: #b45309 !important;
+  box-shadow: 0 10px 25px -5px rgba(251, 191, 36, 0.2),
+              0 8px 16px -6px rgba(0, 0, 0, 0.05) !important;
+}
+/* Info */
+.Toastify__toast-theme--colored.Toastify__toast--info,
+.Toastify__toast--info {
+  background: rgba(239, 246, 255, 0.85) !important;
+  border: 1.5px solid rgba(96, 165, 250, 0.4) !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 10px 25px -5px rgba(96, 165, 250, 0.2),
+              0 8px 16px -6px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* --- Status Color Definitions (Dark Theme) --- */
+
+/* Success */
+.dark .Toastify__toast-theme--colored.Toastify__toast--success,
+.dark .Toastify__toast--success {
+  background: rgba(6, 78, 59, 0.8) !important;
+  border: 1.5px solid rgba(52, 211, 153, 0.35) !important;
+  color: #ecfdf5 !important;
+  box-shadow: 0 10px 25px -5px rgba(52, 211, 153, 0.15),
+              0 8px 16px -6px rgba(0, 0, 0, 0.2) !important;
+}
+/* Error */
+.dark .Toastify__toast-theme--colored.Toastify__toast--error,
+.dark .Toastify__toast--error {
+  background: rgba(127, 29, 29, 0.8) !important;
+  border: 1.5px solid rgba(248, 113, 113, 0.35) !important;
+  color: #fef2f2 !important;
+  box-shadow: 0 10px 25px -5px rgba(248, 113, 113, 0.15),
+              0 8px 16px -6px rgba(0, 0, 0, 0.2) !important;
+}
+/* Warning */
+.dark .Toastify__toast-theme--colored.Toastify__toast--warning,
+.dark .Toastify__toast--warning {
+  background: rgba(120, 53, 4, 0.8) !important;
+  border: 1.5px solid rgba(251, 191, 36, 0.35) !important;
+  color: #fffbeb !important;
+  box-shadow: 0 10px 25px -5px rgba(251, 191, 36, 0.15),
+              0 8px 16px -6px rgba(0, 0, 0, 0.2) !important;
+}
+/* Info */
+.dark .Toastify__toast-theme--colored.Toastify__toast--info,
+.dark .Toastify__toast--info {
+  background: rgba(30, 58, 138, 0.8) !important;
+  border: 1.5px solid rgba(96, 165, 250, 0.35) !important;
+  color: #eff6ff !important;
+  box-shadow: 0 10px 25px -5px rgba(96, 165, 250, 0.15),
+              0 8px 16px -6px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Hover glow effects matching theme color */
+.Toastify__toast--success:hover {
+  box-shadow: 0 15px 30px -5px rgba(74, 222, 128, 0.35) !important;
+}
+.Toastify__toast--error:hover {
+  box-shadow: 0 15px 30px -5px rgba(248, 113, 113, 0.35) !important;
+}
+.Toastify__toast--warning:hover {
+  box-shadow: 0 15px 30px -5px rgba(251, 191, 36, 0.35) !important;
+}
+.Toastify__toast--info:hover {
+  box-shadow: 0 15px 30px -5px rgba(96, 165, 250, 0.35) !important;
+}
+
+.dark .Toastify__toast--success:hover {
+  box-shadow: 0 15px 30px -5px rgba(52, 211, 153, 0.25) !important;
+}
+.dark .Toastify__toast--error:hover {
+  box-shadow: 0 15px 30px -5px rgba(248, 113, 113, 0.25) !important;
+}
+.dark .Toastify__toast--warning:hover {
+  box-shadow: 0 15px 30px -5px rgba(251, 191, 36, 0.25) !important;
+}
+.dark .Toastify__toast--info:hover {
+  box-shadow: 0 15px 30px -5px rgba(96, 165, 250, 0.25) !important;
+}
+
+/* Icon overrides to match the text/theme color dynamically */
+.Toastify__toast-icon svg {
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+/* --- Progress Bar Customizations --- */
+.Toastify__progress-bar {
+  height: 3.5px !important;
+  opacity: 0.85 !important;
+  border-bottom-left-radius: 16px !important;
+  border-bottom-right-radius: 16px !important;
+}
+.Toastify__progress-bar--success {
+  background: linear-gradient(90deg, #4ade80, #15803d) !important;
+}
+.Toastify__progress-bar--error {
+  background: linear-gradient(90deg, #f87171, #b91c1c) !important;
+}
+.Toastify__progress-bar--warning {
+  background: linear-gradient(90deg, #fbbf24, #b45309) !important;
+}
+.Toastify__progress-bar--info {
+  background: linear-gradient(90deg, #60a5fa, #1d4ed8) !important;
+}
+
+.dark .Toastify__progress-bar--success {
+  background: linear-gradient(90deg, #34d399, #059669) !important;
+}
+.dark .Toastify__progress-bar--error {
+  background: linear-gradient(90deg, #f87171, #dc2626) !important;
+}
+.dark .Toastify__progress-bar--warning {
+  background: linear-gradient(90deg, #fbbf24, #d97706) !important;
+}
+.dark .Toastify__progress-bar--info {
+  background: linear-gradient(90deg, #60a5fa, #2563eb) !important;
+}
+
+/* Close Button overrides */
+.Toastify__close-button {
+  color: currentColor !important;
+  opacity: 0.6 !important;
+  transition: opacity 0.2s, transform 0.2s !important;
+}
+.Toastify__close-button:hover {
+  opacity: 1 !important;
+  transform: scale(1.15) !important;
+}
+
+/* --- Custom Entry/Exit Animations --- */
+
+@keyframes premiumEnterRight {
+  0% {
+    transform: translateX(130%) scale(0.85) rotate(3deg);
+    opacity: 0;
+    filter: blur(8px);
+  }
+  55% {
+    transform: translateX(-12px) scale(1.03) rotate(-1deg);
+    opacity: 0.95;
+    filter: blur(0px);
+  }
+  75% {
+    transform: translateX(4px) scale(0.98);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+@keyframes premiumExitRight {
+  0% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+  25% {
+    transform: translateX(-6px) scale(1.02);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(130%) scale(0.8) rotate(-4deg);
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+@keyframes premiumEnterLeft {
+  0% {
+    transform: translateX(-130%) scale(0.85) rotate(-3deg);
+    opacity: 0;
+    filter: blur(8px);
+  }
+  55% {
+    transform: translateX(12px) scale(1.03) rotate(1deg);
+    opacity: 0.95;
+    filter: blur(0px);
+  }
+  75% {
+    transform: translateX(-4px) scale(0.98);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+@keyframes premiumExitLeft {
+  0% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+  25% {
+    transform: translateX(6px) scale(1.02);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(-130%) scale(0.8) rotate(4deg);
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+/* Icon dynamic entrance animation */
+@keyframes iconEntrance {
+  0% {
+    transform: scale(0) rotate(-60deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.35) rotate(15deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+.Toastify__toast-icon {
+  animation: iconEntrance 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s both !important;
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* Hook animations to Toastify classes (covers all default presets) */
+
+/* Right aligned toasts (default) */
+.Toastify__bounce-enter--top-right,
+.Toastify__bounce-enter--bottom-right,
+.Toastify__slide-enter--top-right,
+.Toastify__slide-enter--bottom-right,
+.Toastify__zoom-enter,
+.Toastify__flip-enter {
+  animation: premiumEnterRight 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+}
+
+.Toastify__bounce-exit--top-right,
+.Toastify__bounce-exit--bottom-right,
+.Toastify__slide-exit--top-right,
+.Toastify__slide-exit--bottom-right,
+.Toastify__zoom-exit,
+.Toastify__flip-exit {
+  animation: premiumExitRight 0.45s cubic-bezier(0.25, 1, 0.5, 1) forwards !important;
+}
+
+/* Left aligned toasts */
+.Toastify__bounce-enter--top-left,
+.Toastify__bounce-enter--bottom-left,
+.Toastify__slide-enter--top-left,
+.Toastify__slide-enter--bottom-left {
+  animation: premiumEnterLeft 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+}
+
+.Toastify__bounce-exit--top-left,
+.Toastify__bounce-exit--bottom-left,
+.Toastify__slide-exit--top-left,
+.Toastify__slide-exit--bottom-left {
+  animation: premiumExitLeft 0.45s cubic-bezier(0.25, 1, 0.5, 1) forwards !important;
+}
+
+/* Custom success tick icon overrides for a highly professional look */
+.Toastify__toast-icon--success svg {
+  display: none !important; /* Hide default unprofessional tick */
+}
+
+.Toastify__toast-icon--success {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.Toastify__toast-icon--success::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") no-repeat center;
+  mask-size: contain;
+  -webkit-mask-size: contain;
+}
+
+/* ==========================================
+   ELMS Chatbot Widget Styling
+   ========================================== */
+.elms-chatbot-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.elms-chatbot-toggle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4), 0 8px 16px -6px rgba(79, 70, 229, 0.3);
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  outline: none;
+}
+
+.elms-chatbot-toggle:hover {
+  transform: scale(1.1) rotate(5deg);
+  box-shadow: 0 12px 30px -4px rgba(79, 70, 229, 0.5), 0 10px 20px -5px rgba(79, 70, 229, 0.4);
+}
+
+.elms-chatbot-toggle.open {
+  background: #ef4444;
+  box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.4);
+  transform: rotate(90deg);
+}
+
+.elms-chatbot-toggle .chatbot-icon {
+  width: 24px;
+  height: 24px;
+  transition: transform 0.3s;
+}
+
+.elms-chatbot-window {
+  position: absolute;
+  bottom: 76px;
+  right: 0;
+  width: 360px;
+  height: 500px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 20px;
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.15), 0 15px 25px -10px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: premiumEnterRight 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* App Dark Mode Theme Integration */
+.dark .elms-chatbot-window {
+  background: rgba(11, 46, 60, 0.95);
+  border: 1px solid rgba(21, 78, 102, 0.8);
+  color: #f1f5f9;
+}
+
+.dark .chatbot-bubble.bot {
+  background: #0d384a;
+  color: #f8fafc;
+  border: 1px solid rgba(21, 78, 102, 0.6);
+}
+
+.dark .chatbot-avatar-circle {
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.2);
+  color: #06b6d4;
+}
+
+.dark .elms-chatbot-footer {
+  background: #0b2e3c;
+  border-top: 1px solid rgba(21, 78, 102, 0.6);
+}
+
+.dark .elms-chatbot-footer input {
+  background: #0d384a;
+  color: #f8fafc;
+  border: 1px solid rgba(21, 78, 102, 0.6);
+}
+
+.dark .elms-chatbot-footer input:focus {
+  border-color: #06b6d4;
+}
+
+.dark .chatbot-suggestion-chip {
+  background: rgba(6, 182, 212, 0.08);
+  color: #06b6d4;
+  border: 1px solid rgba(6, 182, 212, 0.25);
+}
+
+.dark .chatbot-suggestion-chip:hover {
+  background: #06b6d4;
+  color: #083344;
+  border-color: #06b6d4;
+}
+
+.elms-chatbot-header {
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.chatbot-header-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chatbot-header-dot {
+  width: 10px;
+  height: 10px;
+  background-color: #22c55e;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 10px #22c55e;
+  animation: pulse-green 2s infinite;
+}
+
+@keyframes pulse-green {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+.chatbot-header-info h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.chatbot-header-info p {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.chatbot-header-close {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 18px;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.chatbot-header-close:hover {
+  opacity: 1;
+}
+
+.elms-chatbot-body {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: rgba(248, 250, 252, 0.4);
+}
+
+.chatbot-msg-row {
+  display: flex;
+  gap: 10px;
+  max-width: 85%;
+}
+
+.chatbot-msg-row.user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.chatbot-msg-row.bot {
+  align-self: flex-start;
+}
+
+.chatbot-avatar-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(79, 70, 229, 0.1);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.chatbot-bubble {
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.chatbot-bubble.user {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.chatbot-bubble.bot {
+  background: #ffffff;
+  color: #1e293b;
+  border-bottom-left-radius: 4px;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+/* Format message styling within bubbles */
+.chatbot-bubble .bot-msg-h4 {
+  margin: 12px 0 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4f46e5;
+}
+
+.chatbot-bubble .bot-msg-h4:first-child {
+  margin-top: 0;
+}
+
+.chatbot-bubble .bot-msg-p {
+  margin: 0 0 8px 0;
+}
+
+.chatbot-bubble .bot-msg-p:last-child {
+  margin-bottom: 0;
+}
+
+.chatbot-bubble .bot-msg-li {
+  margin: 0 0 4px 14px;
+  list-style-type: disc;
+}
+
+.chatbot-bubble .bot-msg-numbered {
+  margin: 0 0 6px 4px;
+}
+
+/* Quick response chips */
+.chatbot-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(226, 232, 240, 0.6);
+}
+
+.chatbot-suggestion-chip {
+  background: rgba(79, 70, 229, 0.05);
+  color: #4f46e5;
+  border: 1px solid rgba(79, 70, 229, 0.15);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chatbot-suggestion-chip:hover {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4f46e5;
+  transform: translateY(-1px);
+}
+
+/* Typing Indicator Animation */
+.chatbot-bubble.typing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 20px;
+}
+
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  background: #64748b;
+  border-radius: 50%;
+  animation: typing-bounce 1.4s infinite ease-in-out both;
+}
+
+.typing-dot:nth-child(1) { animation-delay: -0.32s; }
+.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes typing-bounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1.0); }
+}
+
+.elms-chatbot-footer {
+  padding: 12px 16px;
+  background: #ffffff;
+  border-top: 1px solid rgba(226, 232, 240, 0.8);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.elms-chatbot-footer input {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  outline: none;
+  padding: 10px 16px;
+  border-radius: 24px;
+  font-size: 13px;
+  color: #1e293b;
+  transition: border-color 0.2s;
+  background: #f8fafc;
+}
+
+.elms-chatbot-footer input:focus {
+  border-color: #6366f1;
+  background: #ffffff;
+}
+
+.elms-chatbot-footer button {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff;
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s, opacity 0.2s;
+  flex-shrink: 0;
+}
+
+.elms-chatbot-footer button:hover:not(:disabled) {
+  transform: scale(1.05);
+}
+
+.elms-chatbot-footer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.elms-chatbot-footer button svg {
+  width: 16px;
+  height: 16px;
+}
