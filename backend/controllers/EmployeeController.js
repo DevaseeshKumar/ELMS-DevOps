@@ -92,7 +92,9 @@ const forgotPasswordEmployee = async (req, res) => {
     await employee.save();
     await delCache("cache:employees");
     await delCacheByPrefix("cache:employees:hr");
-    await delCache(`cache:employee:${req.session.user._id}`);
+    if (req.session?.user?._id) {
+      await delCache(`cache:employee:${req.session.user._id}`);
+    }
 
     await sendPasswordResetEmail(email, token, "employee");
 

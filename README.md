@@ -1,4 +1,4 @@
-# 🏢 Employee Leave Management System (ELMS)
+# Employee Leave Management System (ELMS)
 
 A comprehensive full-stack web application designed to streamline employee leave management with real-time approval workflows, geolocation tracking, analytics, and automated notifications.
 
@@ -9,7 +9,7 @@ A comprehensive full-stack web application designed to streamline employee leave
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Overview](#overview)
 - [Key Features](#key-features)
@@ -24,7 +24,7 @@ A comprehensive full-stack web application designed to streamline employee leave
 
 ---
 
-## 🎯 Overview
+## Overview
 
 ELMS is a modern leave management solution built to enhance organizational efficiency and transparency. The system provides:
 
@@ -39,37 +39,37 @@ ELMS is a modern leave management solution built to enhance organizational effic
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 🌍 Location Intelligence
+### Location Intelligence
 - Automatic capture of latitude, longitude, and IP address during leave application
 - Google Maps integration for location verification
 - Helps monitor remote work locations and application authenticity
 
-### 🤖 Local Assistant Chatbot
+### Local Assistant Chatbot
 - Floating glassmorphic assistant widget in the bottom-right corner of the app.
 - Powered by a local intent-matching engine to solve leave guidelines, password issues, and help inquiries.
 - Personalizes greetings and responses using user session data (role, department, employee ID).
 - Persists conversation logs in `sessionStorage` to survive page refreshes, with account isolation features.
 - Fully compatible with the system's dark and light UI themes.
 
-### ⚡ Performance & Caching (Redis)
+### Performance & Caching (Redis)
 - Injected caching layer using a Dockerized Redis service (`redis:alpine`).
 - Centralized `cache.js` manager that falls back gracefully to MongoDB if Redis is offline.
 - Real-time invalidations on write operations (approve, apply, delete) to keep data consistent.
 - Dynamic key namespace matching query filters (e.g. `cache:leaves:admin:*`, `cache:employees:hr`).
 
-### 📧 Email Notifications
+### Email Notifications
 - Automated email alerts for leave approvals and rejections
 - Password reset functionality with secure token-based authentication
 - Real-time updates to keep all stakeholders informed
 
-### 📊 Analytics & Reporting
+### Analytics & Reporting
 - Interactive charts and visualizations using Recharts
 - Leave trend analysis and team utilization metrics
 - Export to PDF and Excel for auditing and compliance
 
-### 🔐 Security & Refresh Tokens
+### Security & Refresh Tokens
 - Session-based authentication using double JSON Web Tokens (JWT).
 - Access Token (`token`) expires in 15 minutes.
 - Refresh Token (`refreshToken`) is stored in an HTTP-only, secure cookie and logged in MongoDB.
@@ -77,18 +77,18 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - Input validation, sanitization, and sensitive data redaction in audit logs.
 - API and Authentication rate-limiting middlewares to prevent abuse.
 
-### 💬 Real-Time Messaging & Collaboration
+### Real-Time Messaging & Collaboration
 - Instant messaging between Admins, HRs, and Employees
 - Support for secure file attachments and document sharing (images, PDFs, xlsx, etc.)
 - Message tracking and clean, responsive conversation layout
 
-### 🔔 Persistent Notification Center
+### Persistent Notification Center
 - Dropdown header widget indicating unread counts for all roles
 - "Clear All" logic that transitions active notifications out of the dropdown view into a persistent Notification History database log
 - Option to permanently delete individual notifications from the database
 - Visual Toast alerts on completion of operations
 
-### 👥 Role-based Access Control
+### Role-based Access Control
 
 #### Employee Features
 - Apply for leave with reason and type selection
@@ -114,7 +114,7 @@ ELMS is a modern leave management solution built to enhance organizational effic
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 ### Frontend
 - **Framework**: React 19
@@ -138,6 +138,12 @@ ELMS is a modern leave management solution built to enhance organizational effic
 - **File Upload**: Multer
 - **Environment**: dotenv
 
+### Testing & Quality Assurance
+- **Test Runner**: Jest 29
+- **HTTP Assertions**: Supertest 7
+- **In-Memory Database**: MongoDB Memory Server (`mongodb-memory-server`)
+- **Code Coverage**: Istanbul / HTML Reports
+
 ### DevOps
 - **Containerization**: Docker (Docker Compose for application & Redis service)
 - **CI/CD**: Jenkins
@@ -146,17 +152,20 @@ ELMS is a modern leave management solution built to enhance organizational effic
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 ELMS-DevOps/
 ├── backend/
-│   ├── controllers/        # Business logic (Admin, HR, Employee, Chatbot)
+│   ├── __tests__/         # Jest & Supertest integration tests (175 test cases)
+│   ├── controllers/       # Business logic (Admin, HR, Employee, Chatbot)
 │   ├── models/            # MongoDB schemas (User, Leave, AuditLog, Notification)
 │   ├── routes/            # API route definitions
 │   ├── middleware/        # Authentication, validation, upload
 │   ├── utils/             # Helper functions (email, tokens, cache)
 │   ├── uploads/           # File storage for profile pictures
+│   ├── jest.config.js     # Jest test runner configuration
+│   ├── TESTING.md         # Comprehensive testing & Redis setup guide
 │   ├── .env               # Environment variables
 │   ├── server.js          # Express server entry point
 │   └── package.json
@@ -183,7 +192,7 @@ ELMS-DevOps/
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
@@ -233,7 +242,20 @@ ELMS-DevOps/
    ```
    Backend will run on `http://localhost:8000`
 
-4. **Frontend Setup**
+4. **Running Tests & Coverage (Backend)**
+   ```bash
+   # Run all 175 Jest & Supertest test cases
+   npm test
+
+   # Run tests and generate HTML coverage report
+   npm run test:coverage
+
+   # Open coverage report in browser (Windows)
+   Start-Process "coverage/lcov-report/index.html"
+   ```
+   *For detailed Redis & Testing guides, see [TESTING.md](file:///c:/Devaseesh/ELMS%20-%20DevOps/backend/TESTING.md).*
+
+5. **Frontend Setup**
    ```bash
    cd ../frontend
    npm install
@@ -245,13 +267,13 @@ ELMS-DevOps/
    ```
    Frontend will run on `http://localhost:5173`
 
-5. **Access the Application**
+6. **Access the Application**
    - Open your browser and navigate to `http://localhost:5173`
    - Create an admin account to get started
 
 ---
 
-## 🔑 Environment Variables
+## Environment Variables
 
 ### Backend (.env)
 
@@ -280,7 +302,7 @@ ELMS-DevOps/
 
 ---
 
-## 📡 API Documentation
+## API Documentation
 
 ### Authentication Endpoints
 
@@ -347,7 +369,7 @@ For complete API documentation, see the route files in `backend/routes/`.
 
 ---
 
-## 🐳 Deployment
+## Deployment
 
 ### Using Docker
 
@@ -380,28 +402,28 @@ The project supports Jenkins for continuous integration and deployment. Configur
 
 ---
 
-## 🔄 Recent Changes & Architecture Updates
+## Recent Changes & Architecture Updates
 
-### ⚡ Redis Caching Layer
+### Redis Caching Layer
 GET endpoints in the backend (leaves lists, HRs lists, employee lists, and audit logs) are now cached in Redis to achieve instant response times. Write operations invalidate relevant namespace keys dynamically, while connection issues handle gracefully with silent MongoDB fallbacks.
 
-### 🔑 Double JWT HTTP-Only Cookies & Refresh Tokens
+### Double JWT HTTP-Only Cookies & Refresh Tokens
 Switched Express memory sessions to stateless HTTP-Only cookies. A short-lived 15m `token` secures api requests, and a 7d `refreshToken` safely logged in MongoDB handles silent background token updates using custom axios interceptors in the frontend.
 
-### 👥 Consolidated Session Hook (`useSession.jsx`)
+### Consolidated Session Hook (`useSession.jsx`)
 Unified Employee, HR, and Admin user states into a single `useSession` hook querying `/api/auth/me`. Legacy hooks wrap `useSession` to prevent breaking changes on dashboard page templates.
 
-### 🤖 Local Assistant Chatbot
+### Local Assistant Chatbot
 Integrated a fully custom chatbot helper using local keyword/intent recognition. It personalizes answers based on the client username, role, department, and ID, and retains active conversations in `sessionStorage` across page refreshes.
 
-### 🎨 Design & Accessibility Enhancements
+### Design & Accessibility Enhancements
 - Expanded multi-column rich footer with system services checks.
 - Redesigned static Help, About, and Inquiry pages using custom inline SVGs and clean layouts.
 - Circular progress indicators detailing leave balances.
 
 ---
 
-## 📋 Custom Audit Logging (Without OpenTelemetry or UA Agent)
+## Custom Audit Logging (Without OpenTelemetry or UA Agent)
 
 The system records system-wide user actions and API lifecycle audits dynamically **without external dependencies** like OpenTelemetry or a User Agent daemon:
 
@@ -418,7 +440,7 @@ The system records system-wide user actions and API lifecycle audits dynamically
 
 ---
 
-## 🪵 Production Application Logging (Winston Setup)
+## Production Application Logging (Winston Setup)
 
 The application uses **Winston** alongside **Winston Daily Rotate File** to manage standard runtime, HTTP request tracing, and error logs:
 
@@ -439,7 +461,7 @@ The application uses **Winston** alongside **Winston Daily Rotate File** to mana
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please follow these steps:
 
@@ -451,13 +473,13 @@ Contributions are welcome! Please follow these steps:
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ---
 
-## 👨‍💻 Author
+## Author
 
 **Devaseesh Kumar**
 
@@ -466,7 +488,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - React team for the amazing framework
 - MongoDB for the robust database
@@ -474,8 +496,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-## 📞 Support
+## Support
 
 For support, open an issue in the GitHub repository.
-
----

@@ -45,5 +45,17 @@ Thumbs.db
 *.sln
 *.sw?
 
+# ─── Testing & Coverage ────────────────────────────────────────────────────────
+coverage/
+backend/coverage/
+frontend/coverage/
+*.lcov
+.nyc_output/
+
+# ─── Uploads & User Media ──────────────────────────────────────────────────────
+uploads/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
 # ─── Vite / misc ──────────────────────────────────────────────────────────────
 *.local

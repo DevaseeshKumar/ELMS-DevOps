@@ -16,6 +16,8 @@ import {
   FaCalendarAlt,
 } from "react-icons/fa";
 
+import { SearchTriggerButton } from "./GlobalSearchModal";
+
 const EmployeeNavbar = () => {
   const [employee, setEmployee] = useState(null);
   const [expanded, setExpanded] = useState(window.innerWidth >= 1024);
@@ -246,6 +248,7 @@ const EmployeeNavbar = () => {
             </button>
             <div className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
               <span>Leavo</span>
+              <SearchTriggerButton />
             </div>
           </div>
           

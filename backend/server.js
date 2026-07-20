@@ -49,9 +49,11 @@ const path = require("path");
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // ✅ Connect MongoDB
-mongoose.connect(process.env.mongodburl)
-  .then(() => logger.info("Connected to MongoDB"))
-  .catch((err) => logger.error("MongoDB connection error: " + err.message));
+if (process.env.NODE_ENV !== "test") {
+  mongoose.connect(process.env.mongodburl)
+    .then(() => logger.info("Connected to MongoDB"))
+    .catch((err) => logger.error("MongoDB connection error: " + err.message));
+}
 
 // ✅ Routes
 const adminRoutes = require('./routes/AdminRoutes');
@@ -62,6 +64,15 @@ const authRoutes = require("./routes/authRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const messageRoutes = require("./routes/messageRoutes");
 const chatbotRoutes = require("./routes/chatbotRoutes");
+const healthRoutes = require("./routes/HealthRoutes");
+const { swaggerUi, swaggerSpec } = require("./utils/Swagger");
+
+// ✅ Swagger UI API Documentation
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+// ✅ Health Check & DevOps Metrics
+app.use("/health", healthRoutes);
+app.use("/api/health", healthRoutes);
 
 app.post("/api/audit/route-visit", async (req, res) => {
   try {
@@ -90,6 +101,10 @@ app.get('/', (req, res) => {
 });
 
 const PORT = 8000;
-app.listen(PORT, () => {
-  logger.info(`Server running at http://localhost:${PORT}`);
-});
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    logger.info(`Server running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

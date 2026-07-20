@@ -17,6 +17,7 @@ import {
   FaBell,
   FaEnvelope,
 } from "react-icons/fa";
+import { SearchTriggerButton } from "./GlobalSearchModal";
 
 const AdminNavbar = () => {
   const navigate = useNavigate();
@@ -287,6 +288,7 @@ const AdminNavbar = () => {
             </button>
             <div className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
               <span>Leavo</span>
+              <SearchTriggerButton />
             </div>
           </div>
           

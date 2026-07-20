@@ -15,6 +15,7 @@ const AdminHRApproval = () => {
   const [hrs, setHRs] = useState([]);
   const [fetchError, setFetchError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const fetchHRs = async () => {
     setIsLoading(true);
@@ -84,26 +85,43 @@ const AdminHRApproval = () => {
     <div>
       <AdminNavbar />
       <ToastContainer />
-      <div className="p-6 bg-gray-100 min-h-screen">
-        <h2 className="text-3xl font-bold mb-4 text-gray-800">Pending HR Approvals</h2>
+      <div className="p-6 bg-gray-100 dark:bg-slate-900 min-h-screen">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+          <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Pending HR Approvals</h2>
+          <input
+            type="text"
+            placeholder="Search pending HRs by name, email, department..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full md:w-80 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 text-sm shadow-sm"
+          />
+        </div>
 
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-white rounded shadow p-6 h-40">
-                <div className="bg-gray-200 h-6 w-2/3 mb-2 rounded" />
-                <div className="bg-gray-200 h-4 w-1/2 mb-1 rounded" />
-                <div className="bg-gray-200 h-4 w-1/3 rounded" />
+              <div key={i} className="bg-white dark:bg-slate-800 rounded shadow p-6 h-40">
+                <div className="bg-gray-200 dark:bg-slate-700 h-6 w-2/3 mb-2 rounded" />
+                <div className="bg-gray-200 dark:bg-slate-700 h-4 w-1/2 mb-1 rounded" />
+                <div className="bg-gray-200 dark:bg-slate-700 h-4 w-1/3 rounded" />
               </div>
             ))}
           </div>
         ) : fetchError ? (
           <p className="text-red-600 font-medium">Failed to load HRs. Please try again later.</p>
         ) : hrs.length === 0 ? (
-          <p className="text-gray-600">No pending HRs.</p>
+          <p className="text-gray-600 dark:text-slate-400">No pending HR approvals.</p>
+        ) : hrs.filter((hr) => (hr.username || "").toLowerCase().includes(searchQuery.toLowerCase()) || (hr.email || "").toLowerCase().includes(searchQuery.toLowerCase()) || (hr.department || "").toLowerCase().includes(searchQuery.toLowerCase())).length === 0 ? (
+          <p className="text-gray-600 dark:text-slate-400">No pending HRs found matching "{searchQuery}".</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {hrs.map((hr) => (
+            {hrs
+              .filter((hr) =>
+                (hr.username || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (hr.email || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (hr.department || "").toLowerCase().includes(searchQuery.toLowerCase())
+              )
+              .map((hr) => (
               <div
                 key={hr._id}
                 className="bg-white p-5 rounded shadow hover:shadow-lg transition duration-300 border border-gray-200 hover:border-blue-400"

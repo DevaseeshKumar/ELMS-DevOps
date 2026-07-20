@@ -15,6 +15,8 @@ import {
   FaEnvelope,
 } from "react-icons/fa";
 
+import { SearchTriggerButton } from "./GlobalSearchModal";
+
 const HrNavbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -253,6 +255,7 @@ const HrNavbar = () => {
             </button>
             <div className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
               <span>Leavo</span>
+              <SearchTriggerButton />
             </div>
           </div>
           

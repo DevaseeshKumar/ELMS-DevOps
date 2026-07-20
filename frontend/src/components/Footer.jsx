@@ -100,9 +100,13 @@ const Footer = () => {
       </div>
 
       {/* Lower Copyright & Links Bar */}
-      <div className="max-w-7xl mx-auto border-t border-slate-100 dark:border-cyan-900 mt-8 pt-6 flex flex-col md:flex-row items-center justify-between text-xs text-slate-400 dark:text-cyan-400 pr-0 md:pr-24">
-        <p>&copy; {new Date().getFullYear()} Leavo. All rights reserved.</p>
-        <div className="flex items-center gap-4 mt-2 md:mt-0">
+      <div className="max-w-7xl mx-auto border-t border-slate-100 dark:border-cyan-900 mt-8 pt-6 flex flex-col md:flex-row items-center justify-between text-xs text-slate-400 dark:text-cyan-400 pr-0 md:pr-24 gap-4">
+        <div className="flex items-center gap-3">
+          <p>&copy; {new Date().getFullYear()} Leavo. All rights reserved.</p>
+          <span className="hidden sm:inline">&middot;</span>
+          <SystemStatusBadge />
+        </div>
+        <div className="flex items-center gap-4">
           <Link to="/privacy-policy" className="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">
             Privacy Policy
           </Link>
@@ -110,13 +114,40 @@ const Footer = () => {
           <Link to="/terms-of-service" className="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">
             Terms of Service
           </Link>
-          <span>&middot;</span>
-          <Link to="/privacy-policy" className="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">
-            Security status
-          </Link>
         </div>
       </div>
     </footer>
+  );
+};
+
+const SystemStatusBadge = () => {
+  const [status, setStatus] = React.useState("UP");
+
+  React.useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+        const res = await fetch(`${baseUrl}/health`);
+        const data = await res.json();
+        setStatus(data.status || "UP");
+      } catch (err) {
+        setStatus("DEGRADED");
+      }
+    };
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const isUp = status === "UP";
+
+  return (
+    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-cyan-950/60 border border-slate-200 dark:border-cyan-800 text-[11px] font-medium">
+      <span className={`w-2 h-2 rounded-full animate-pulse ${isUp ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" : "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]"}`} />
+      <span className={isUp ? "text-slate-700 dark:text-cyan-200" : "text-amber-600 dark:text-amber-400"}>
+        {isUp ? "System Health: Healthy" : "System Health: Unhealthy"}
+      </span>
+    </div>
   );
 };
 

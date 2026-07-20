@@ -21,6 +21,8 @@ const ViewEmployees = () => {
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrTimestamp, setQrTimestamp] = useState(null);
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -191,47 +193,87 @@ const ViewEmployees = () => {
     saveAs(fileData, "Employees_List.xlsx");
   };
 
+  const departments = Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
+
+  const filteredEmployees = employees.filter((emp) => {
+    const matchesDept = departmentFilter === "all" || (emp.department || "").toLowerCase() === departmentFilter.toLowerCase();
+    const matchesQuery =
+      (emp.username || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (emp.email || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (emp.department || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (emp.employeeId || "").toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesDept && matchesQuery;
+  });
+
   return (
     <div>
       <AdminNavbar />
       <ToastContainer position="top-right" />
 
       <div className="p-6 max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-          <h2 className="text-2xl font-bold">All Employees</h2>
-          <button
-            onClick={exportToExcel}
-            className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition"
-          >
-            Download Excel
-          </button>
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+          <div>
+            <h2 className="text-3xl font-extrabold text-slate-800 dark:text-white">All Employees Directory</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage, update, or generate ID credentials for your organization.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <button
+              onClick={() => navigate("/admin/add-employee")}
+              className="bg-cyan-600 hover:bg-cyan-700 transition text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm flex items-center gap-2"
+            >
+              + Add Employee
+            </button>
+            <button
+              onClick={exportToExcel}
+              className="bg-green-600 hover:bg-green-700 transition text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm shrink-0"
+            >
+              Download Excel
+            </button>
+          </div>
         </div>
 
-        <div className="flex justify-center mb-10">
-          <div className="flex items-center gap-5 bg-white p-6 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 max-w-sm w-full">
-            <div className="bg-gradient-to-br from-green-500 to-teal-500 text-white p-3 rounded-full text-3xl">
-              <FaUserTie />
-            </div>
-            <div>
-              <p className="text-sm uppercase tracking-wide font-semibold text-gray-500">
-                Total Employees
-              </p>
-              <p className="text-3xl font-extrabold text-gray-800">{employeeCount}</p>
-            </div>
+        {/* Filters & Search Bar */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+          <div className="flex items-center gap-3 w-full sm:w-auto flex-1">
+            <input
+              type="text"
+              placeholder="Search by name, email, department, or ID..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full sm:w-80 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 text-sm"
+            />
+            {/* Department Dropdown Filter */}
+            <select
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+            >
+              <option value="all">All Departments ({employees.length})</option>
+              {departments.map((dept, idx) => (
+                <option key={idx} value={dept}>
+                  {dept} ({employees.filter((e) => e.department === dept).length})
+                </option>
+              ))}
+            </select>
           </div>
+          <span className="text-xs font-mono text-slate-400 shrink-0">
+            Showing {filteredEmployees.length} of {employees.length} employees
+          </span>
         </div>
 
         {isLoading ? (
-          <div className="space-y-4 animate-pulse">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-36 bg-gray-200 rounded w-full" />
+              <div key={i} className="h-48 bg-slate-200 dark:bg-slate-700 rounded-xl w-full" />
             ))}
           </div>
         ) : employees.length === 0 ? (
-          <p className="text-center text-gray-600">No employees found.</p>
+          <p className="text-center text-slate-600 dark:text-slate-400 py-10">No employees found in system.</p>
+        ) : filteredEmployees.length === 0 ? (
+          <p className="text-center text-slate-600 dark:text-slate-400 py-10">No employees found matching filter criteria.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {employees.map((emp) => {
+            {filteredEmployees.map((emp) => {
               const leaveSummary = leavesByEmployee[emp._id] || {
                 earnedDays: new Set(),
                 sickDays: new Set(),

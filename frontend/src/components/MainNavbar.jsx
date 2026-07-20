@@ -3,6 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 import { useTheme } from "../hooks/useTheme";
 import { FaBars, FaTimes, FaSun, FaMoon } from "react-icons/fa";
 
+import { SearchTriggerButton } from "./GlobalSearchModal";
+
 const MainNavbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -19,12 +21,15 @@ const MainNavbar = () => {
     <nav className="bg-white dark:bg-cyan-900 border-b border-slate-200 dark:border-cyan-800 shadow-sm text-slate-800 dark:text-white">
       <div className="w-full px-6 py-4">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
-          {/* Brand */}
-          <Link to="/" className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-wide">
-            <span className="bg-cyan-600 text-white px-4 py-1.5 rounded-lg shadow-md hover:bg-cyan-700 transition">
-              Leavo
-            </span>
-          </Link>
+          {/* Brand & Search */}
+          <div className="flex items-center gap-2">
+            <Link to="/" className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-wide">
+              <span className="bg-cyan-600 text-white px-4 py-1.5 rounded-lg shadow-md hover:bg-cyan-700 transition">
+                Leavo
+              </span>
+            </Link>
+            <SearchTriggerButton />
+          </div>
 
           <div className="flex items-center gap-3">
             {/* Theme toggle */}

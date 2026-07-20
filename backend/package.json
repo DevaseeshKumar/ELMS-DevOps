@@ -4,7 +4,9 @@
   "description": "",
   "main": "Server.js",
   "scripts": {
-    "test": "node --test tests/auditLogGrouping.test.js tests/projectScenarios.test.js tests/notification.test.js",
+    "test": "npm run test:jest",
+    "test:jest": "set NODE_ENV=test&& jest --forceExit --detectOpenHandles",
+    "test:coverage": "set NODE_ENV=test&& jest --coverage --forceExit",
     "start": "node server.js",
     "dev": "nodemon server.js"
   },
@@ -33,6 +35,13 @@
     "redis": "^4.7.0",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "swagger-ui-express": "^5.0.1",
+    "swagger-jsdoc": "^6.2.8"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.1.0",
+    "mongodb-memory-server": "^10.4.0"
   }
 }

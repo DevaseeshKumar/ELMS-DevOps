@@ -43,6 +43,7 @@ import Messages from "./pages/Messages";
 import NotificationHistory from "./pages/NotificationHistory";
 import LeaveCalendar from "./pages/LeaveCalendar";
 import ChatbotWidget from "./components/ChatbotWidget";
+import GlobalSearchModal from "./components/GlobalSearchModal";
 
 const getAuditSessionId = () => {
   if (typeof window === "undefined") return null;
@@ -314,6 +315,9 @@ export default function App() {
         
         {/* Global Chatbot Assistant Widget */}
         <ChatbotWidget />
+        
+        {/* Global Feature Search Bar / Command Palette */}
+        <GlobalSearchModal />
       </div>
     </BrowserRouter>
   );

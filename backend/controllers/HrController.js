@@ -122,7 +122,9 @@ const forgotPasswordHR = async (req, res) => {
     await hr.save();
     await delCache("cache:hrs");
     await delCache("cache:hrs:pending");
-    await delCache(`cache:hr:${req.session.hrId}`);
+    if (req.session?.hrId) {
+      await delCache(`cache:hr:${req.session.hrId}`);
+    }
 
     await sendPasswordResetEmail(email, token, "hr");
 

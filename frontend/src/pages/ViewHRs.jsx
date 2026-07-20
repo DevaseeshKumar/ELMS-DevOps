@@ -19,6 +19,19 @@ const ViewHRs = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [selectedHR, setSelectedHR] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
+
+  const departments = Array.from(new Set(hrs.map((h) => h.department).filter(Boolean)));
+
+  const filteredHRs = hrs.filter((hr) => {
+    const matchesDept = departmentFilter === "all" || (hr.department || "").toLowerCase() === departmentFilter.toLowerCase();
+    const matchesQuery =
+      (hr.username || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (hr.email || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (hr.department || "").toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesDept && matchesQuery;
+  });
 
   // For QR Modal
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -146,40 +159,67 @@ const ViewHRs = () => {
 
         <div className="p-6 max-w-7xl mx-auto">
           {/* Header */}
-          <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
-            <h2 className="text-3xl font-extrabold text-gray-800">All HRs</h2>
-            <button
-              onClick={exportToExcel}
-              className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 transition text-white px-5 py-2 rounded-md shadow-md font-semibold"
-            >
-              Download Excel
-            </button>
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+            <div>
+              <h2 className="text-3xl font-extrabold text-slate-800 dark:text-white">All HR Accounts Directory</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage HR profiles, update roles, or generate ID credentials.</p>
+            </div>
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              <button
+                onClick={exportToExcel}
+                className="bg-green-600 hover:bg-green-700 transition text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm shrink-0"
+              >
+                Download Excel
+              </button>
+            </div>
           </div>
 
-          <div className="flex justify-center mb-10">
-            <div className="flex items-center gap-5 bg-white p-6 rounded-xl shadow-lg">
-              <div className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white p-3 rounded-full text-3xl">
-                <FaUsers />
-              </div>
-              <div>
-                <p className="text-sm uppercase font-semibold text-gray-500">Total HRs</p>
-                <p className="text-3xl font-extrabold text-gray-800">{totalCount}</p>
-              </div>
+          {/* Filters & Search Bar */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="flex items-center gap-3 w-full sm:w-auto flex-1">
+              <input
+                type="text"
+                placeholder="Search HRs by name, email, or department..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full sm:w-80 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 text-sm"
+              />
+              <select
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+              >
+                <option value="all">All Departments ({hrs.length})</option>
+                {departments.map((dept, idx) => (
+                  <option key={idx} value={dept}>
+                    {dept} ({hrs.filter((h) => h.department === dept).length})
+                  </option>
+                ))}
+              </select>
             </div>
+            <span className="text-xs font-mono text-slate-400 shrink-0">
+              Showing {filteredHRs.length} of {hrs.length} HRs
+            </span>
           </div>
 
           {/* HR Cards */}
           {isLoading ? (
-            <div className="text-center text-gray-600 text-lg">Loading HR data...</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 animate-pulse">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-48 bg-slate-200 dark:bg-slate-700 rounded-xl w-full" />
+              ))}
+            </div>
           ) : fetchError ? (
-            <p className="text-center text-red-600 font-semibold text-lg">
+            <p className="text-center text-red-600 font-semibold text-lg py-10">
               Failed to load HRs. Please try again later.
             </p>
           ) : hrs.length === 0 ? (
-            <p className="text-center text-gray-700 text-lg">No HRs found.</p>
+            <p className="text-center text-slate-600 dark:text-slate-400 py-10">No HR accounts found.</p>
+          ) : filteredHRs.length === 0 ? (
+            <p className="text-center text-slate-600 dark:text-slate-400 py-10">No HRs found matching filter criteria.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-              {hrs.map((hr) => (
+              {filteredHRs.map((hr) => (
                 <div
                   key={hr._id}
                   className="bg-white border border-gray-200 rounded-xl p-6 shadow-md"
