@@ -1,9 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import MainNavbar from '../components/MainNavbar';
-import AdminNavbar from "../components/AdminNavbar";
-import HrNavbar from "../components/HRNavbar";
-import EmployeeNavbar from "../components/EmployeeNavbar";
+import RoleAwareNavbar from '../components/RoleAwareNavbar';
 import Footer from '../components/Footer';
 
 const supportOptions = [
@@ -43,17 +40,9 @@ const supportOptions = [
 ];
 
 const Help = () => {
-  const renderNavbar = () => {
-    const role = localStorage.getItem("role");
-    if (role === "admin") return <AdminNavbar />;
-    if (role === "hr") return <HrNavbar />;
-    if (role === "employee") return <EmployeeNavbar />;
-    return <MainNavbar />;
-  };
-
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800 transition-colors duration-300 dark:bg-cyan-950 dark:text-cyan-50">
-      {renderNavbar()}
+      <RoleAwareNavbar />
       
       <main className="flex-grow px-6 py-16 md:px-16 lg:px-24 flex flex-col items-center">
         <div className="mb-12 max-w-2xl text-center space-y-4">

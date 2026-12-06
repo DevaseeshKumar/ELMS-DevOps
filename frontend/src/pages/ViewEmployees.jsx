@@ -9,6 +9,7 @@ import { FaUserTie } from "react-icons/fa";
 import QRCode from "react-qr-code";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import BackButton from "../components/BackButton";
 
 const ViewEmployees = () => {
   const { admin, loading } = useAdminSession();
@@ -213,6 +214,7 @@ const ViewEmployees = () => {
       <div className="p-6 max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <div>
+            <BackButton fallbackPath="/admin/dashboard" className="mb-3" />
             <h2 className="text-3xl font-extrabold text-slate-800 dark:text-white">All Employees Directory</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage, update, or generate ID credentials for your organization.</p>
           </div>

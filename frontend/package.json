@@ -31,6 +31,7 @@
     "react-router-dom": "^7.6.2",
     "react-toastify": "^11.0.5",
     "recharts": "^3.0.2",
+    "socket.io-client": "^4.8.4",
     "styled-components": "^6.1.19",
     "xlsx": "^0.18.5"
   },

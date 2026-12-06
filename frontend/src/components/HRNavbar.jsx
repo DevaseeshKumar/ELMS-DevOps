@@ -253,6 +253,7 @@ const HrNavbar = () => {
             <button onClick={() => setExpanded((prev) => !prev)} className="rounded-lg p-2 text-slate-600 dark:text-cyan-100 hover:bg-slate-100 dark:hover:bg-cyan-800 transition">
               <FaBars size={20} />
             </button>
+
             <div className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
               <span>Leavo</span>
               <SearchTriggerButton />

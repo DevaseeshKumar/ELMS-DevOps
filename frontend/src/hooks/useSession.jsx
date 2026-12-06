@@ -1,17 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-
-// Public routes that don't require authentication
-const PUBLIC_ROUTES = [
-  "/", "/login", "/about", "/help", "/support", "/hr/register",
-  "/forgot-password", "/reset-password", "/email-support",
-  "/report-bug", "/privacy-policy", "/terms-of-service", "/guidelines"
-];
-
-const isPublicRoute = (path) => {
-  return PUBLIC_ROUTES.some((route) => path === route || path.startsWith(route + "/"));
-};
+import { isPublicRoute } from "../utils/publicRoutes";
 
 export const useSession = () => {
   const navigate = useNavigate();
@@ -42,6 +32,13 @@ export const useSession = () => {
         state: { message: "Session expired. Please login again." },
         replace: true,
       });
+      return;
+    }
+
+    // Public pages never need to validate a login session. Keep any cached
+    // user available for optional UI, but do not make an auth request.
+    if (isPublicRoute(currentPath)) {
+      setLoading(false);
       return;
     }
 

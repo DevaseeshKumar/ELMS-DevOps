@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 
 const AdminProfile = () => {
   const { admin, loading } = useAdminSession();
@@ -206,112 +207,121 @@ const AdminProfile = () => {
   if (loading || !formData.email) return <LoadingScreen />;
 
   return (
-    <div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
       <AdminNavbar />
       <ToastContainer />
 
-      {/* Profile Image Section */}
-      <div className="flex flex-col items-center mt-10">
-        <Avatar
-          username={formData.username}
-          imageUrl={
-            formData.profileImage
-              ? `${import.meta.env.VITE_API_BASE_URL}${formData.profileImage}?t=${Date.now()}`
-              : ""
-          }
-          size={100}
-        />
+      <div className="max-w-lg mx-auto px-4 py-8">
+        <BackButton fallbackPath="/admin/dashboard" className="mb-5" />
 
-        <input
-          type="file"
-          accept="image/*"
-          onChange={handleImageUpload}
-          ref={fileInputRef}
-          className="hidden"
-        />
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+          {/* Profile Header */}
+          <div className="bg-indigo-900 dark:bg-slate-900 px-8 py-8 flex flex-col items-center border-b border-indigo-800 dark:border-slate-700">
+            <Avatar
+              username={formData.username}
+              imageUrl={
+                formData.profileImage
+                  ? `${import.meta.env.VITE_API_BASE_URL}${formData.profileImage}?t=${Date.now()}`
+                  : ""
+              }
+              size={100}
+            />
+            <h2 className="text-xl font-bold text-white mt-3">{formData.username || "Admin"}</h2>
+            <p className="text-indigo-100 text-sm">Administrator</p>
 
-        <div className="flex gap-3 mt-3">
-          <button
-            onClick={() => fileInputRef.current.click()}
-            className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
-          >
-            Upload Profile Picture
-          </button>
+            <input type="file" accept="image/*" onChange={handleImageUpload} ref={fileInputRef} className="hidden" />
 
-          {formData.profileImage && (
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={() => fileInputRef.current.click()}
+                className="px-4 py-2 bg-white/10 text-white rounded-xl text-sm font-medium hover:bg-white/20 transition border border-white/20"
+              >
+                Upload Photo
+              </button>
+              {formData.profileImage && (
+                <button
+                  onClick={handleRemoveProfilePicture}
+                  className="px-4 py-2 bg-red-500/20 text-white rounded-xl text-sm font-medium hover:bg-red-500/40 transition border border-red-300/30"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Profile Info */}
+          <div className="p-8 space-y-5">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
+              <input
+                type="text"
+                placeholder="Username"
+                value={formData.username}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email</label>
+              <input
+                type="email"
+                value={formData.email}
+                className="w-full border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700/30 text-slate-500 dark:text-slate-400 px-4 py-3 rounded-xl cursor-not-allowed"
+                readOnly
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Phone</label>
+              <input
+                type="text"
+                placeholder="Phone"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+              />
+            </div>
             <button
-              onClick={handleRemoveProfilePicture}
-              className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+              onClick={handleUpdate}
+              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white py-3 rounded-xl font-semibold shadow-md hover:shadow-lg transition-all"
             >
-              Remove Picture
+              Update Profile
             </button>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Profile Form */}
-      <div className="max-w-md mx-auto mt-6 p-6 bg-white shadow rounded">
-        <h2 className="text-xl font-bold mb-4">Admin Profile</h2>
-        <div className="space-y-3">
-          <input
-            type="text"
-            placeholder="Username"
-            value={formData.username}
-            onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-            className="w-full p-2 border rounded"
-          />
-          <input
-            type="email"
-            placeholder="Email"
-            value={formData.email}
-            className="w-full p-2 border rounded bg-gray-100"
-            readOnly
-          />
-          <input
-            type="text"
-            placeholder="Phone"
-            value={formData.phone}
-            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-            className="w-full p-2 border rounded"
-          />
-          <button
-            onClick={handleUpdate}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 w-full"
-          >
-            Update Profile
-          </button>
-        </div>
+          {/* Divider */}
+          <div className="border-t border-slate-200 dark:border-slate-700" />
 
-        {/* Password Change Section */}
-        <h3 className="text-lg font-semibold mt-6">Change Password</h3>
-        <div className="space-y-3 mt-2">
-          <input
-            type="password"
-            placeholder="Current Password"
-            value={passwords.currentPassword}
-            onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-            className="w-full p-2 border rounded"
-          />
-          <input
-            type="password"
-            placeholder="New Password"
-            value={passwords.newPassword}
-            onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-            className="w-full p-2 border rounded"
-          />
-          <input
-            type="password"
-            placeholder="Confirm New Password"
-            value={passwords.confirmNewPassword}
-            onChange={(e) => setPasswords({ ...passwords, confirmNewPassword: e.target.value })}
-            className="w-full p-2 border rounded"
-          />
-          <button
-            onClick={handlePasswordChange}
-            className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 w-full"
-          >
-            Change Password
-          </button>
+          {/* Password Section */}
+          <div className="p-8 space-y-5">
+            <h3 className="text-lg font-bold text-slate-800 dark:text-white">Change Password</h3>
+            <input
+              type="password"
+              placeholder="Current Password"
+              value={passwords.currentPassword}
+              onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
+              className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+            />
+            <input
+              type="password"
+              placeholder="New Password"
+              value={passwords.newPassword}
+              onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
+              className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+            />
+            <input
+              type="password"
+              placeholder="Confirm New Password"
+              value={passwords.confirmNewPassword}
+              onChange={(e) => setPasswords({ ...passwords, confirmNewPassword: e.target.value })}
+              className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+            />
+            <button
+              onClick={handlePasswordChange}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold shadow-md hover:shadow-lg transition-all"
+            >
+              Change Password
+            </button>
+          </div>
         </div>
       </div>
       <Footer />

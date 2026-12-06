@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 
 const UpdateEmployee = () => {
   const { admin, loading } = useAdminSession();
@@ -97,85 +98,59 @@ const UpdateEmployee = () => {
   if (loading || !formData) return <LoadingScreen />;
 
   return (
-    <div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
       <AdminNavbar />
       <ToastContainer position="top-right" />
 
-      <div className="flex flex-col items-center mt-6">
-        <Avatar
-          username={formData.username}
-          imageUrl={
-            formData.profileImage
-              ? `${import.meta.env.VITE_API_BASE_URL}${formData.profileImage}?t=${Date.now()}`
-              : ""
-          }
-          size={100}
-        />
-      </div>
+      <div className="max-w-lg mx-auto px-4 py-8">
+        <BackButton fallbackPath="/admin/manage-employees" className="mb-5" />
 
-      <div className="max-w-xl mx-auto mt-8 p-6 bg-white shadow rounded">
-        <h2 className="text-xl font-bold mb-4 text-center">Edit Employee Profile</h2>
-        <div className="space-y-4">
-          <input
-            type="text"
-            name="username"
-            value={formData.username}
-            onChange={handleChange}
-            placeholder="Username"
-            className="w-full border p-2 rounded"
-          />
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+          {/* Header with avatar */}
+          <div className="bg-cyan-900 dark:bg-slate-900 px-8 py-8 flex flex-col items-center border-b border-cyan-800 dark:border-slate-700">
+            <Avatar
+              username={formData.username}
+              imageUrl={
+                formData.profileImage
+                  ? `${import.meta.env.VITE_API_BASE_URL}${formData.profileImage}?t=${Date.now()}`
+                  : ""
+              }
+              size={100}
+            />
+            <h2 className="text-xl font-bold text-white mt-3">Edit Employee</h2>
+            <p className="text-cyan-100 text-sm">Update employee details</p>
+          </div>
 
-          <input
-            type="text"
-            name="employeeId"
-            value={formData.employeeId}
-            onChange={handleChange}
-            placeholder="Employee ID"
-            className="w-full border p-2 rounded"
-          />
+          {/* Form */}
+          <div className="p-8 space-y-5">
+            {[
+              { name: "username", label: "Full Name", type: "text" },
+              { name: "employeeId", label: "Employee ID", type: "text" },
+              { name: "email", label: "Email", type: "email" },
+              { name: "phone", label: "Phone", type: "text" },
+              { name: "gender", label: "Gender", type: "text" },
+              { name: "department", label: "Department", type: "text" },
+            ].map((field) => (
+              <div key={field.name}>
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{field.label}</label>
+                <input
+                  type={field.type}
+                  name={field.name}
+                  value={formData[field.name]}
+                  onChange={handleChange}
+                  placeholder={field.label}
+                  className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
+                />
+              </div>
+            ))}
 
-          <input
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            placeholder="Email"
-            className="w-full border p-2 rounded"
-          />
-
-          <input
-            type="text"
-            name="phone"
-            value={formData.phone}
-            onChange={handleChange}
-            placeholder="Phone"
-            className="w-full border p-2 rounded"
-          />
-
-          <input
-            type="text"
-            name="gender"
-            value={formData.gender}
-            onChange={handleChange}
-            placeholder="Gender"
-            className="w-full border p-2 rounded"
-          />
-
-          <input
-            type="text"
-            name="department"
-            value={formData.department}
-            onChange={handleChange}
-            placeholder="Department"
-            className="w-full border p-2 rounded"
-          />
-
-          <button
-            onClick={handleUpdate}
-            className="bg-blue-600 text-white px-4 py-2 rounded w-full hover:bg-blue-700"
-          >
-            Save Changes
-          </button>
+            <button
+              onClick={handleUpdate}
+              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white py-3 rounded-xl font-semibold shadow-md hover:shadow-lg transition-all"
+            >
+              Save Changes
+            </button>
+          </div>
         </div>
       </div>
       <Footer />

@@ -286,6 +286,7 @@ const AdminNavbar = () => {
             >
               <FaBars size={20} />
             </button>
+
             <div className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
               <span>Leavo</span>
               <SearchTriggerButton />

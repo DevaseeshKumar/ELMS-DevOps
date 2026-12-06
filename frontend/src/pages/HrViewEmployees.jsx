@@ -8,6 +8,7 @@ import axios from "axios";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import BackButton from "../components/BackButton";
 
 const ViewEmployeesHR = () => {
   const { hr, loading } = useHRSession();
@@ -133,6 +134,7 @@ const ViewEmployeesHR = () => {
         <HRNavbar />
         <ToastContainer position="top-right" autoClose={3000} theme="colored" />
         <div className="p-6">
+          <BackButton fallbackPath="/hr/dashboard" className="mb-3" />
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-3xl font-bold text-gray-800">All Employees</h2>
             <button

@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import {
@@ -191,6 +192,7 @@ const LeaveHistory = () => {
 
         <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
           <header className="mb-8">
+            <BackButton fallbackPath="/employee/dashboard" className="mb-3" />
             <h1 className="text-3xl font-extrabold text-cyan-800 dark:text-cyan-400">
               Leave History & Schedule
             </h1>

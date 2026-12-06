@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 
 // ─── Public Holidays 2026/2027 ───────────────────────────────────────────────
 const PUBLIC_HOLIDAYS = [
@@ -191,140 +192,137 @@ useEffect(() => {
   if (!employee) return null;
 
   return (
-    <div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 transition-colors duration-300">
       <EmployeeNavbar />
-
       <ToastContainer position="top-right" autoClose={3000} pauseOnHover theme="colored" />
 
-      <div className="max-w-md mx-auto mt-12 p-6 bg-white shadow-xl rounded-xl animate-fade-in transition">
-        <h2 className="text-2xl font-bold mb-6 text-center text-cyan-700">Apply for Leave</h2>
+      <main className="max-w-lg mx-auto px-4 py-8">
+        <BackButton fallbackPath="/employee/dashboard" className="mb-5" />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Employee ID</label>
-            <input
-              type="text"
-              name="employeeId"
-              value={form.employeeId}
-              readOnly
-              className="w-full border p-2 rounded bg-gray-100 cursor-not-allowed"
-            />
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+          {/* Header Banner */}
+          <div className="bg-cyan-900 dark:bg-slate-900 px-8 py-6 text-center border-b border-cyan-800 dark:border-slate-700">
+            <h2 className="text-2xl font-bold text-white">Apply for Leave</h2>
+            <p className="text-cyan-100 text-sm mt-1">Submit your leave request for approval</p>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-            <input
-              type="date"
-              name="startDate"
-              value={form.startDate}
-              onChange={handleChange}
-              required
-              className="w-full border p-2 rounded"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-            <input
-              type="date"
-              name="endDate"
-              value={form.endDate}
-              onChange={handleChange}
-              required
-              className="w-full border p-2 rounded"
-            />
-          </div>
-
-          {form.startDate && form.endDate && (
-            <div className="bg-cyan-50 dark:bg-slate-800 border border-cyan-150 dark:border-slate-700 text-cyan-800 dark:text-cyan-200 text-xs rounded-xl p-4 space-y-1.5 shadow-inner">
-              <p className="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[9px] mb-1">Calculated Days Details:</p>
-              <div className="flex justify-between">
-                <span>Total Days in Range:</span>
-                <span className="font-bold text-slate-700 dark:text-white">{calculateDaysDetails(form.startDate, form.endDate).totalDays}</span>
+          {/* Form Content */}
+          <div className="p-8">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee ID</label>
+                <input
+                  type="text"
+                  name="employeeId"
+                  value={form.employeeId}
+                  readOnly
+                  className="w-full border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700/30 text-slate-500 dark:text-slate-400 px-4 py-2.5 rounded-xl text-sm cursor-not-allowed"
+                />
               </div>
-              <div className="flex justify-between text-slate-400">
-                <span>Weekends Excluded:</span>
-                <span>{calculateDaysDetails(form.startDate, form.endDate).weekends}</span>
-              </div>
-              <div className="flex justify-between text-slate-400">
-                <span>Public Holidays Excluded:</span>
-                <span>{calculateDaysDetails(form.startDate, form.endDate).holidays}</span>
-              </div>
-              <div className="flex justify-between border-t border-cyan-100 dark:border-slate-700/60 pt-2 font-bold text-xs text-cyan-700 dark:text-cyan-300 mt-1">
-                <span>Actual Requested Leave Days:</span>
-                <span className="text-sm font-extrabold">{calculateDaysDetails(form.startDate, form.endDate).workingDays} day(s)</span>
-              </div>
-            </div>
-          )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
-            <select
-              name="leaveType"
-              value={form.leaveType}
-              onChange={handleChange}
-              required
-              className="w-full border p-2 rounded"
-            >
-              <option value="">Select Leave Type</option>
-              <option value="Earned Leave">Earned Leave</option>
-              <option value="Sick Leave">Sick Leave</option>
-              <option value="Casual Leave">Casual Leave</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Reason</label>
-            <textarea
-              name="reason"
-              value={form.reason}
-              onChange={handleChange}
-              rows="3"
-              required
-              className="w-full border p-2 rounded resize-none"
-              placeholder="Briefly describe the reason..."
-            />
-          </div>
-
-          {/* Hidden latitude & longitude */}
-          <input type="hidden" name="latitude" value={form.latitude} />
-          <input type="hidden" name="longitude" value={form.longitude} />
-          <input type="hidden" name="ipAddress" value={form.ipAddress} />
-
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className={`w-full flex items-center justify-center text-white p-2 rounded transition ${
-              submitting ? "bg-cyan-400 cursor-not-allowed" : "bg-cyan-600 hover:bg-cyan-700"
-            }`}
-          >
-            {submitting ? (
-              <>
-                <svg className="animate-spin h-5 w-5 mr-2 text-white" viewBox="0 0 24 24">
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                    fill="none"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Start Date</label>
+                  <input
+                    type="date"
+                    name="startDate"
+                    value={form.startDate}
+                    onChange={handleChange}
+                    required
+                    className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
                   />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">End Date</label>
+                  <input
+                    type="date"
+                    name="endDate"
+                    value={form.endDate}
+                    onChange={handleChange}
+                    required
+                    className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 transition"
                   />
-                </svg>
-                Applying...
-              </>
-            ) : (
-              "Apply Leave"
-            )}
-          </button>
-        </form>
-      </div>
+                </div>
+              </div>
+
+              {form.startDate && form.endDate && (
+                <div className="bg-cyan-50/80 dark:bg-slate-700/40 border border-cyan-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs rounded-xl p-4 space-y-1.5 shadow-sm">
+                  <p className="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[10px] mb-1">Calculated Leave Duration</p>
+                  <div className="flex justify-between">
+                    <span>Total Days in Range:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{calculateDaysDetails(form.startDate, form.endDate).totalDays}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                    <span>Weekends Excluded:</span>
+                    <span>{calculateDaysDetails(form.startDate, form.endDate).weekends}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                    <span>Public Holidays Excluded:</span>
+                    <span>{calculateDaysDetails(form.startDate, form.endDate).holidays}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-cyan-200 dark:border-slate-600/60 pt-2 font-bold text-xs text-cyan-800 dark:text-cyan-300 mt-1">
+                    <span>Actual Leave Duration:</span>
+                    <span className="text-sm font-extrabold">{calculateDaysDetails(form.startDate, form.endDate).workingDays} day(s)</span>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Leave Type</label>
+                <select
+                  name="leaveType"
+                  value={form.leaveType}
+                  onChange={handleChange}
+                  required
+                  className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 transition cursor-pointer"
+                >
+                  <option value="">Select Leave Type</option>
+                  <option value="Earned Leave">Earned Leave</option>
+                  <option value="Sick Leave">Sick Leave</option>
+                  <option value="Casual Leave">Casual Leave</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Reason</label>
+                <textarea
+                  name="reason"
+                  value={form.reason}
+                  onChange={handleChange}
+                  rows="3"
+                  required
+                  className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 transition resize-none"
+                  placeholder="Briefly describe the reason for leave..."
+                />
+              </div>
+
+              {/* Hidden location metadata */}
+              <input type="hidden" name="latitude" value={form.latitude} />
+              <input type="hidden" name="longitude" value={form.longitude} />
+              <input type="hidden" name="ipAddress" value={form.ipAddress} />
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white py-3 rounded-xl font-semibold shadow-md hover:shadow-lg transition-all text-sm mt-2 flex items-center justify-center gap-2"
+              >
+                {submitting ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Submitting...
+                  </>
+                ) : (
+                  "Apply Leave"
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      </main>
 
       <Footer />
     </div>

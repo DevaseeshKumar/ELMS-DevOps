@@ -23,6 +23,7 @@ const MainNavbar = () => {
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           {/* Brand & Search */}
           <div className="flex items-center gap-2">
+
             <Link to="/" className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-wide">
               <span className="bg-cyan-600 text-white px-4 py-1.5 rounded-lg shadow-md hover:bg-cyan-700 transition">
                 Leavo

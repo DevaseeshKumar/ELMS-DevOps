@@ -6,6 +6,7 @@ import AdminNavbar from "../components/AdminNavbar";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
+import BackButton from "../components/BackButton";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -292,6 +293,7 @@ const ManageLeaves = () => {
       <AdminNavbar />
       <ToastContainer />
       <div className="p-6 max-w-7xl mx-auto">
+        <BackButton fallbackPath="/admin/dashboard" className="mb-4" />
         <h2 className="text-2xl font-bold mb-6 text-center text-indigo-700 dark:text-cyan-400">
           Manage Leave Requests
         </h2>

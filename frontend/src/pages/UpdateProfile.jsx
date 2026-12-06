@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 
 const UpdateProfile = () => {
   const { employee, loading } = useEmployeeSession();
@@ -153,97 +154,135 @@ const UpdateProfile = () => {
   if (loading || !profile) return <LoadingScreen />;
 
   return (
-    <div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 transition-colors duration-300">
       <EmployeeNavbar />
       <ToastContainer position="top-right" autoClose={3000} theme="colored" />
-      <div className="max-w-xl mx-auto mt-10 bg-white p-6 shadow-xl rounded-xl">
-        <div className="flex justify-center mb-6">
-          <Avatar
-            username={profile.username}
-            imageUrl={profile.profileImage ? `${import.meta.env.VITE_API_BASE_URL}${profile.profileImage}?t=${Date.now()}` : ""}
-            size={110}
-          />
-        </div>
 
-        <div className="flex justify-center gap-4 mb-6">
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            ref={fileInputRef}
-            hidden
-          />
-          <button
-            onClick={() => fileInputRef.current.click()}
-            className="bg-cyan-600 text-white px-4 py-2 rounded hover:bg-cyan-700"
-          >
-            Upload Image
-          </button>
-          {profile.profileImage && (
-            <button
-              onClick={handleRemoveImage}
-              className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-            >
-              Remove Image
-            </button>
-          )}
-        </div>
+      <main className="max-w-lg mx-auto px-4 py-8">
+        <BackButton fallbackPath="/employee/my-profile" className="mb-5" />
 
-        <div className="space-y-4">
-          {["username", "email", "phone", "gender", "department"].map((field) => (
-            <input
-              key={field}
-              type="text"
-              name={field}
-              placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
-              value={formData[field]}
-              onChange={handleChange}
-              className="w-full border p-2 rounded"
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+          {/* Header Banner */}
+          <div className="bg-cyan-900 dark:bg-slate-900 px-8 py-8 flex flex-col items-center relative border-b border-cyan-800 dark:border-slate-700">
+            <Avatar
+              username={profile.username}
+              imageUrl={profile.profileImage ? `${import.meta.env.VITE_API_BASE_URL}${profile.profileImage}?t=${Date.now()}` : ""}
+              size={96}
             />
-          ))}
+            <h2 className="text-xl font-bold text-white mt-3">Edit My Profile</h2>
+            <p className="text-cyan-100 text-sm">Update personal information & password</p>
 
-          <button
-            onClick={handleUpdate}
-            className="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700"
-          >
-            Update Profile
-          </button>
-        </div>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              ref={fileInputRef}
+              className="hidden"
+            />
 
-        <h3 className="text-lg font-semibold mt-8 mb-2">Change Password</h3>
-        <div className="space-y-3">
-          <input
-            type="password"
-            name="currentPassword"
-            placeholder="Current Password"
-            value={passwords.currentPassword}
-            onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-            className="w-full border p-2 rounded"
-          />
-          <input
-            type="password"
-            name="newPassword"
-            placeholder="New Password"
-            value={passwords.newPassword}
-            onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-            className="w-full border p-2 rounded"
-          />
-          <input
-            type="password"
-            name="confirmNewPassword"
-            placeholder="Confirm New Password"
-            value={passwords.confirmNewPassword}
-            onChange={(e) => setPasswords({ ...passwords, confirmNewPassword: e.target.value })}
-            className="w-full border p-2 rounded"
-          />
-          <button
-            onClick={handlePasswordChange}
-            className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
-          >
-            Change Password
-          </button>
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={() => fileInputRef.current.click()}
+                className="px-4 py-2 bg-white/10 text-white rounded-xl text-xs font-semibold hover:bg-white/20 transition border border-white/20 shadow-sm"
+              >
+                Upload Image
+              </button>
+              {profile.profileImage && (
+                <button
+                  onClick={handleRemoveImage}
+                  className="px-4 py-2 bg-rose-500/20 text-white rounded-xl text-xs font-semibold hover:bg-rose-500/40 transition border border-rose-300/30 shadow-sm"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Details Form */}
+          <div className="p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Profile Details</h3>
+
+            {["username", "email", "phone", "gender", "department"].map((field) => (
+              <div key={field}>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 capitalize">
+                  {field}
+                </label>
+                <input
+                  type={field === "email" ? "email" : "text"}
+                  name={field}
+                  placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
+                  value={formData[field] || ""}
+                  onChange={handleChange}
+                  readOnly={field === "email"}
+                  className={`w-full border border-slate-300 dark:border-slate-600 px-4 py-2.5 rounded-xl text-sm transition ${
+                    field === "email"
+                      ? "bg-slate-100 dark:bg-slate-700/30 text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                      : "bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  }`}
+                />
+              </div>
+            ))}
+
+            <button
+              onClick={handleUpdate}
+              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white py-3 rounded-xl font-semibold shadow-md hover:shadow-lg transition-all text-sm mt-2"
+            >
+              Save Profile Changes
+            </button>
+          </div>
+
+          <div className="border-t border-slate-200 dark:border-slate-700" />
+
+          {/* Change Password Section */}
+          <div className="p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Security & Password</h3>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Current Password</label>
+              <input
+                type="password"
+                name="currentPassword"
+                placeholder="Current Password"
+                value={passwords.currentPassword}
+                onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
+                className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">New Password</label>
+              <input
+                type="password"
+                name="newPassword"
+                placeholder="New Password"
+                value={passwords.newPassword}
+                onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
+                className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+              <input
+                type="password"
+                name="confirmNewPassword"
+                placeholder="Confirm New Password"
+                value={passwords.confirmNewPassword}
+                onChange={(e) => setPasswords({ ...passwords, confirmNewPassword: e.target.value })}
+                className="w-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white px-4 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 transition text-sm"
+              />
+            </div>
+
+            <button
+              onClick={handlePasswordChange}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold shadow-md hover:shadow-lg transition-all text-sm"
+            >
+              Update Password
+            </button>
+          </div>
         </div>
-      </div>
+      </main>
+
       <Footer />
     </div>
   );

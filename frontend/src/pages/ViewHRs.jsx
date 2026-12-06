@@ -9,6 +9,7 @@ import { FaUsers } from "react-icons/fa";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import QRCode from "react-qr-code";
+import BackButton from "../components/BackButton";
 
 const ViewHRs = () => {
   const { admin, loading } = useAdminSession();
@@ -161,6 +162,7 @@ const ViewHRs = () => {
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
+              <BackButton fallbackPath="/admin/dashboard" className="mb-3" />
               <h2 className="text-3xl font-extrabold text-slate-800 dark:text-white">All HR Accounts Directory</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage HR profiles, update roles, or generate ID credentials.</p>
             </div>

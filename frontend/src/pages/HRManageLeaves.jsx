@@ -7,6 +7,7 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
@@ -205,6 +206,7 @@ const HRManageLeaves = () => {
       <HRNavbar />
       <ToastContainer />
       <div className="p-6 max-w-7xl mx-auto">
+        <BackButton fallbackPath="/hr/dashboard" className="mb-4" />
         <h2 className="text-2xl font-bold mb-6 text-center text-indigo-700 dark:text-cyan-400">Manage Leave Requests</h2>
 
         {/* Search and Filters */}

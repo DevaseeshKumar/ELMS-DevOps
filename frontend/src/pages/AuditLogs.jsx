@@ -7,6 +7,7 @@ import { useAdminSession } from "../hooks/useAdminSession";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 
 const emptyCounts = { Admin: 0, HR: 0, Employee: 0, Guest: 0 };
 
@@ -549,6 +550,7 @@ const AuditLogs = () => {
       <ToastContainer position="top-right" />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <BackButton fallbackPath="/admin/dashboard" className="mb-3" />
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
           <div>
             <p className="text-sm uppercase tracking-[0.2em] text-indigo-600 dark:text-blue-400 font-semibold">Security trail</p>

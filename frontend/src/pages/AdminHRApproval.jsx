@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import BackButton from "../components/BackButton";
 
 const AdminHRApproval = () => {
   const { admin, loading } = useAdminSession();
@@ -86,6 +87,7 @@ const AdminHRApproval = () => {
       <AdminNavbar />
       <ToastContainer />
       <div className="p-6 bg-gray-100 dark:bg-slate-900 min-h-screen">
+        <BackButton fallbackPath="/admin/dashboard" className="mb-3" />
         <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
           <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Pending HR Approvals</h2>
           <input

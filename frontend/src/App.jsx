@@ -44,6 +44,7 @@ import NotificationHistory from "./pages/NotificationHistory";
 import LeaveCalendar from "./pages/LeaveCalendar";
 import ChatbotWidget from "./components/ChatbotWidget";
 import GlobalSearchModal from "./components/GlobalSearchModal";
+import { isPublicRoute } from "./utils/publicRoutes";
 
 const getAuditSessionId = () => {
   if (typeof window === "undefined") return null;
@@ -135,8 +136,9 @@ function RouteAuditTracker() {
         const originalRequest = error.config;
 
         if (error.response?.status === 401 && !originalRequest._retry) {
-          // If already on /login, don't try to refresh
-          if (window.location.pathname === "/login") {
+          // Guest-accessible pages must never try to refresh or redirect due
+          // to an unauthenticated request (for example, a contact form).
+          if (isPublicRoute(window.location.pathname)) {
             return Promise.reject(error);
           }
 
@@ -221,7 +223,7 @@ function RouteAuditTracker() {
       try {
         const res = await originalFetch.apply(this, arguments);
         if (res.status === 401) {
-          if (window.location.pathname !== "/login") {
+          if (!isPublicRoute(window.location.pathname)) {
             localStorage.removeItem("elms_session");
             navigate("/login", {
               state: { message: "Session expired. Please login again." },

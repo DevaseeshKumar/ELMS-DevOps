@@ -1,0 +1,14 @@
+const router = require("express").Router();
+const { authorize } = require("../middleware/auth");
+const controller = require("../controllers/groupController");
+const uploadMessageFile = require("../middleware/messageFileMiddleware");
+router.get("/", authorize(), controller.listGroups);
+router.post("/", authorize(), controller.createGroup);
+router.patch("/:groupId", authorize(), controller.updateGroup);
+router.put("/:groupId/preference", authorize(), controller.updateGroupPreference);
+router.post("/:groupId/image", authorize(), uploadMessageFile.single("image"), controller.uploadGroupImage);
+router.delete("/:groupId/chat", authorize(), controller.clearGroupChat);
+router.post("/:groupId/members", authorize(), controller.addMembers);
+router.patch("/:groupId/members/:userId", authorize(), controller.updateMember);
+router.get("/:groupId/export", authorize(), controller.exportGroup);
+module.exports = router;

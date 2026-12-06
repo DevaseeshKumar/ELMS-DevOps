@@ -93,7 +93,16 @@ const userSchema = new mongoose.Schema({
       token: { type: String, required: true },
       expiresAt: { type: Date, required: true }
     }
-  ]
+  ],
+  // Per-user conversation ordering preferences.
+  pinnedChats: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  mutedChats: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  archivedChats: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  pinnedGroups: [{ type: mongoose.Schema.Types.ObjectId, ref: "ChatGroup" }],
+  mutedGroups: [{ type: mongoose.Schema.Types.ObjectId, ref: "ChatGroup" }],
+  archivedGroups: [{ type: mongoose.Schema.Types.ObjectId, ref: "ChatGroup" }],
+  lastSeen: { type: Date, default: null }
 }, { timestamps: true });
 
 module.exports = mongoose.model("User", userSchema);
