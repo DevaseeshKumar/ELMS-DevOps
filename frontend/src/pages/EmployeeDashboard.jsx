@@ -67,7 +67,7 @@ const isHoliday = (dateStr) => {
 // ─── Premium circular progress indicator component ──────────────────────────
 const CircularProgress = ({ taken, total, title, colorTheme }) => {
   const remaining = Math.max(0, total - taken);
-  const percentage = Math.min(100, Math.max(0, (taken / total) * 100));
+  const percentage = total > 0 ? Math.min(100, Math.max(0, (taken / total) * 100)) : 0;
   
   const radius = 35;
   const strokeWidth = 6;
@@ -151,7 +151,9 @@ const EmployeeDashboard = () => {
     pendingCasual: 0,
   });
 
-  const maxEarned = 20, maxSick = 15, maxCasual = 12;
+  const [balance, setBalance] = useState(null);
+  const [balanceError, setBalanceError] = useState(false);
+  const totalFor = (category) => category.allocation + category.carriedForward + category.adjusted;
 
   // Handle session expiry
   useEffect(() => {
@@ -176,9 +178,13 @@ const EmployeeDashboard = () => {
   useEffect(() => {
     const fetchLeaveStats = async () => {
       try {
-        const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/employee/my-leaves", {
-          withCredentials: true,
-        });
+        const [res, balanceRes] = await Promise.all([
+          axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/employee/my-leaves", { withCredentials: true }),
+          axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/employee/leave-balance", { withCredentials: true }),
+        ]);
+        const categories = balanceRes.data.categories;
+        setBalance(categories);
+        setBalanceError(false);
         const leaves = res.data;
 
         const approvedDates = { earned: new Set(), sick: new Set(), casual: new Set() };
@@ -226,15 +232,16 @@ const EmployeeDashboard = () => {
           approvedCount,
           rejectedCount,
           pendingCount,
-          earnedTaken: approvedDates.earned.size,
-          sickTaken: approvedDates.sick.size,
-          casualTaken: approvedDates.casual.size,
-          pendingEarned: pendingDates.earned.size,
-          pendingSick: pendingDates.sick.size,
-          pendingCasual: pendingDates.casual.size,
+          earnedTaken: categories.earned.used,
+          sickTaken: categories.sick.used,
+          casualTaken: categories.casual.used,
+          pendingEarned: categories.earned.pending,
+          pendingSick: categories.sick.pending,
+          pendingCasual: categories.casual.pending,
         });
       } catch (err) {
         console.error("Failed to load leave stats:", err);
+        setBalanceError(true);
       }
     };
 
@@ -244,16 +251,18 @@ const EmployeeDashboard = () => {
   if (loading) return <LoadingScreen />;
   if (!employee) return null;
 
-  const remainingEarned = maxEarned - leaveStats.earnedTaken - leaveStats.pendingEarned;
-  const remainingSick = maxSick - leaveStats.sickTaken - leaveStats.pendingSick;
-  const remainingCasual = maxCasual - leaveStats.casualTaken - leaveStats.pendingCasual;
+  const maxEarned = balance ? totalFor(balance.earned) : 0;
+  const maxSick = balance ? totalFor(balance.sick) : 0;
+  const maxCasual = balance ? totalFor(balance.casual) : 0;
+  const remainingEarned = balance?.earned.available ?? 0;
+  const remainingSick = balance?.sick.available ?? 0;
+  const remainingCasual = balance?.casual.available ?? 0;
 
   const leaveTypeData = [
     {
       name: "Earned Leave",
       data: [
         { name: "Taken", value: leaveStats.earnedTaken },
-        { name: "Pending", value: leaveStats.pendingEarned },
         { name: "Remaining", value: Math.max(0, remainingEarned) },
       ],
     },
@@ -261,7 +270,6 @@ const EmployeeDashboard = () => {
       name: "Sick Leave",
       data: [
         { name: "Taken", value: leaveStats.sickTaken },
-        { name: "Pending", value: leaveStats.pendingSick },
         { name: "Remaining", value: Math.max(0, remainingSick) },
       ],
     },
@@ -269,7 +277,6 @@ const EmployeeDashboard = () => {
       name: "Casual Leave",
       data: [
         { name: "Taken", value: leaveStats.casualTaken },
-        { name: "Pending", value: leaveStats.pendingCasual },
         { name: "Remaining", value: Math.max(0, remainingCasual) },
       ],
     },
@@ -324,6 +331,8 @@ const EmployeeDashboard = () => {
           </ResponsiveContainer>
         </div>
 
+        {balanceError && <p role="alert" className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-800">Leave balances could not be loaded. Refresh the page to try again.</p>}
+        {balance && <>
         {/* Leave Type Pie Charts */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           {leaveTypeData.map((type, idx) => (
@@ -371,13 +380,15 @@ const EmployeeDashboard = () => {
 
         {/* Premium Leave Balance circular progress cards */}
         <div className="bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 shadow rounded-2xl p-6 mb-6">
-          <h2 className="text-md font-bold text-slate-800 dark:text-white mb-6">Leave Balance Status (Doughnut Progress)</h2>
+          <h2 className="text-md font-bold text-slate-800 dark:text-white mb-6">Current-year Leave Balances</h2>
+          <p className="text-xs text-slate-500 mb-4">Pending requests do not reduce available leave.</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <CircularProgress taken={leaveStats.earnedTaken} total={maxEarned} title="Earned Leave" colorTheme="cyan" />
             <CircularProgress taken={leaveStats.sickTaken} total={maxSick} title="Sick Leave" colorTheme="purple" />
             <CircularProgress taken={leaveStats.casualTaken} total={maxCasual} title="Casual Leave" colorTheme="emerald" />
           </div>
         </div>
+        </>}
       </div>
       <Footer />
     </div>

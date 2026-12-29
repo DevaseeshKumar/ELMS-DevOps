@@ -23,12 +23,15 @@ const HRManageLeaves = () => {
   const [leavesByEmployee, setLeavesByEmployee] = useState({});
   const [approvingLeaveId, setApprovingLeaveId] = useState(null);
   const [rejectingNowId, setRejectingNowId] = useState(null);
+  const [cancellationReviewing, setCancellationReviewing] = useState(null);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("");
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
 
   useEffect(() => {
     if (!loading && !hr) {
@@ -41,7 +44,7 @@ const HRManageLeaves = () => {
     if (hr) {
       fetchLeaves();
     }
-  }, [hr, searchQuery, filterStatus, filterDepartment]);
+  }, [hr, searchQuery, filterStatus, filterDepartment, page]);
 
   const getDatesInRange = (start, end) => {
     const dates = [];
@@ -61,14 +64,19 @@ const HRManageLeaves = () => {
       if (searchQuery) params.search = searchQuery;
       if (filterStatus) params.status = filterStatus;
       if (filterDepartment) params.department = filterDepartment;
+      params.page = page;
+      params.limit = 24;
 
       const res = await axios.get((import.meta.env.VITE_API_BASE_URL) + "/api/hr/leaves", {
         withCredentials: true,
         params,
       });
 
-      const sortedLeaves = res.data.sort((a, b) => {
-        const statusOrder = { Pending: 0, Approved: 1, Rejected: 2 };
+      const payload = Array.isArray(res.data) ? res.data : res.data.data;
+      setPagination(res.data.pagination || null);
+      if (res.data.pagination && page > Math.max(1, res.data.pagination.totalPages)) { setPage(Math.max(1, res.data.pagination.totalPages)); return; }
+      const sortedLeaves = payload.sort((a, b) => {
+        const statusOrder = { Pending: 0, Approved: 1, Rejected: 2, Cancelled: 3 };
         const statusCompare = statusOrder[a.status] - statusOrder[b.status];
         return statusCompare !== 0 ? statusCompare : new Date(b.createdAt) - new Date(a.createdAt);
       });
@@ -103,7 +111,9 @@ const HRManageLeaves = () => {
         }
       });
 
-      setLeavesByEmployee(empMap);
+      const ids = [...new Set(sortedLeaves.map((leave) => leave.employee?._id).filter(Boolean))];
+      const balances = await Promise.allSettled(ids.map((id) => axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/hr/hr-employees/${id}/leave-details`, { withCredentials: true })));
+      setLeavesByEmployee(Object.fromEntries(ids.map((id, index) => [id, balances[index].status === "fulfilled" ? balances[index].value.data.categories : null])));
     } catch (err) {
       toast.error("Failed to fetch leaves.");
     } finally {
@@ -156,6 +166,15 @@ const HRManageLeaves = () => {
     } finally {
       setRejectingNowId(null);
     }
+  };
+
+  const reviewCancellation = async (id, action) => {
+    const comment = window.prompt(`Optional comment for ${action.toLowerCase()} cancellation:`);
+    if (comment === null) return;
+    setCancellationReviewing(id);
+    try { const res = await axios.put(`${import.meta.env.VITE_API_BASE_URL}/api/hr/leaves/${id}/cancellation`, { action, comment }, { withCredentials: true }); toast.success(res.data.message); await fetchLeaves(); }
+    catch (err) { toast.error(err.response?.data?.message || "Could not review cancellation"); }
+    finally { setCancellationReviewing(null); }
   };
 
   const exportToExcel = () => {
@@ -215,14 +234,14 @@ const HRManageLeaves = () => {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setPage(1); setSearchQuery(e.target.value); }}
               placeholder="Search by name, ID, status, or type..."
               className="flex-1 min-w-[240px] border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white"
             />
             
             <select
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => { setPage(1); setFilterStatus(e.target.value); }}
               className="border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white text-sm"
             >
               <option value="">All Statuses</option>
@@ -233,7 +252,7 @@ const HRManageLeaves = () => {
 
             <select
               value={filterDepartment}
-              onChange={(e) => setFilterDepartment(e.target.value)}
+              onChange={(e) => { setPage(1); setFilterDepartment(e.target.value); }}
               className="border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white text-sm"
             >
               <option value="">All Departments</option>
@@ -297,9 +316,10 @@ const HRManageLeaves = () => {
                     {leave.reviewedAt ? new Date(leave.reviewedAt).toLocaleString() : "Not reviewed yet"}
                   </p>
                   <p className="text-sm">
-                    <strong>Leave Taken:</strong><br />
-                    Earned: {empLeaves.earnedDays.size} days | Sick: {empLeaves.sickDays.size} days | Casual: {empLeaves.casualDays.size} days
+                    <strong>Current-year leave (used / available):</strong><br />
+                    {empLeaves?.earned ? `Earned: ${empLeaves.earned.used} / ${empLeaves.earned.available} | Sick: ${empLeaves.sick.used} / ${empLeaves.sick.available} | Casual: ${empLeaves.casual.used} / ${empLeaves.casual.available}` : "Balance unavailable"}
                   </p>
+                  {leave.changeRequest?.status === "Pending" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800"><p className="font-bold">Cancellation requested</p><p>{leave.changeRequest.reason || "No reason provided"}</p><div className="flex gap-2 mt-2"><button disabled={cancellationReviewing === leave._id} onClick={() => reviewCancellation(leave._id, "Approved")} className="px-2 py-1 bg-green-600 text-white rounded">Approve cancellation</button><button disabled={cancellationReviewing === leave._id} onClick={() => reviewCancellation(leave._id, "Rejected")} className="px-2 py-1 bg-red-600 text-white rounded">Reject cancellation</button></div></div>}
 
                   <div className="flex gap-2 mt-2">
                     <button
@@ -372,6 +392,7 @@ const HRManageLeaves = () => {
             </div>
           </div>
         )}
+        {pagination && pagination.totalPages > 1 && <div className="mt-7 flex items-center justify-center gap-4"><button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg bg-slate-200 disabled:opacity-50 dark:bg-slate-700">Previous</button><span className="text-sm text-slate-500">Page {pagination.page} of {pagination.totalPages} · {pagination.total} requests</span><button disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg bg-cyan-600 text-white disabled:opacity-50">Next</button></div>}
       </div>
       <Footer />
     </div>

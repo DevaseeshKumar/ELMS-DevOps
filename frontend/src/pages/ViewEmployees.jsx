@@ -17,6 +17,7 @@ const ViewEmployees = () => {
   const [employees, setEmployees] = useState([]);
   const [employeeCount, setEmployeeCount] = useState(0);
   const [leavesByEmployee, setLeavesByEmployee] = useState({});
+  const [leaveRecords, setLeaveRecords] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [qrValue, setQrValue] = useState(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -24,6 +25,10 @@ const ViewEmployees = () => {
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [selectedBalance, setSelectedBalance] = useState(null);
+  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [adjustment, setAdjustment] = useState({ category: "casual", days: "", reason: "" });
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -85,6 +90,7 @@ const ViewEmployees = () => {
     });
     if (!res.ok) throw new Error("Failed to fetch leaves");
     const leaves = await res.json();
+    setLeaveRecords(leaves);
 
     const empMap = {};
     leaves.forEach((leave) => {
@@ -155,6 +161,41 @@ const ViewEmployees = () => {
 
   const updateEmployee = (id) => {
     navigate(`/admin/update-employee/${id}`);
+  };
+
+  const viewEmployeeDetails = async (employee) => {
+    setSelectedEmployee(employee);
+    setSelectedBalance(null);
+    setBalanceLoading(true);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/employee/${employee._id}/leave-balance`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch leave balance");
+      setSelectedBalance(await res.json());
+    } catch (err) {
+      toast.error("Failed to load employee leave details");
+    } finally {
+      setBalanceLoading(false);
+    }
+  };
+
+  const submitAdjustment = async (e) => {
+    e.preventDefault();
+    if (!selectedEmployee) return;
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/employee/${selectedEmployee._id}/leave-balance/adjustments`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...adjustment, days: Number(adjustment.days), year: selectedBalance?.year }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message);
+      toast.success("Leave balance updated");
+      setAdjustment({ category: "casual", days: "", reason: "" });
+      viewEmployeeDetails(selectedEmployee);
+    } catch (err) {
+      toast.error(err.message || "Failed to update leave balance");
+    }
   };
 
   const exportToExcel = () => {
@@ -320,6 +361,12 @@ const ViewEmployees = () => {
                       Update
                     </button>
                     <button
+                      onClick={() => viewEmployeeDetails(emp)}
+                      className="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 transition"
+                    >
+                      Details
+                    </button>
+                    <button
                       onClick={() => handleDeleteClick(emp._id)}
                       className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition"
                     >
@@ -354,6 +401,58 @@ View Profile: http://localhost:8000/employee/${emp._id}`;
       </div>
 
       {/* QR Modal */}
+      {selectedEmployee && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 text-slate-800 dark:text-white">
+            <div className="flex justify-between gap-4 border-b border-slate-200 dark:border-slate-700 pb-4 mb-4">
+              <div>
+                <h2 className="text-xl font-bold">{selectedEmployee.username}</h2>
+                <p className="text-sm text-slate-500">{selectedEmployee.employeeId} · {selectedEmployee.department || "No department"}</p>
+              </div>
+              <button onClick={() => setSelectedEmployee(null)} className="text-sm px-3 py-1 rounded bg-slate-600 text-white">Close</button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-6">
+              <p><strong>Email:</strong> {selectedEmployee.email}</p>
+              <p><strong>Phone:</strong> {selectedEmployee.phone || "Not recorded"}</p>
+              <p><strong>Gender:</strong> {selectedEmployee.gender || "Not recorded"}</p>
+              <p><strong>Role:</strong> Employee</p>
+            </div>
+            <h3 className="font-bold mb-3">{selectedBalance?.year || new Date().getFullYear()} Leave Balance</h3>
+            {balanceLoading ? <p className="text-sm text-slate-500">Loading leave balance…</p> : selectedBalance && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                  {Object.entries(selectedBalance.categories).map(([category, values]) => (
+                    <div key={category} className="border border-slate-200 dark:border-slate-700 rounded-lg p-3">
+                      <p className="font-semibold capitalize">{category} Leave</p>
+                      <p className="text-2xl font-bold text-cyan-600">{values.available} available</p>
+                      <p className="text-xs text-slate-500 mt-1">Base {values.allocation} · Carried {values.carriedForward} · Added {values.adjusted} · Pending {values.pending} · Used {values.used}</p>
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={submitAdjustment} className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                  <h3 className="font-bold mb-3">Adjust Leave Balance</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <select value={adjustment.category} onChange={(e) => setAdjustment({ ...adjustment, category: e.target.value })} className="border rounded-lg p-2 dark:bg-slate-800">
+                      <option value="casual">Casual</option><option value="sick">Sick</option><option value="earned">Earned</option>
+                    </select>
+                    <input type="number" step="1" required value={adjustment.days} onChange={(e) => setAdjustment({ ...adjustment, days: e.target.value })} placeholder="Days (+/-)" className="border rounded-lg p-2 dark:bg-slate-800" />
+                    <input required value={adjustment.reason} onChange={(e) => setAdjustment({ ...adjustment, reason: e.target.value })} placeholder="Reason for adjustment" className="border rounded-lg p-2 dark:bg-slate-800" />
+                  </div>
+                  <button className="mt-3 bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">Save adjustment</button>
+                </form>
+                {selectedBalance.adjustments?.length > 0 && <div className="mt-5 border-t border-slate-200 dark:border-slate-700 pt-4"><h3 className="font-bold mb-2">Adjustment History</h3>{selectedBalance.adjustments.slice().reverse().map((item) => <p key={item._id} className="text-xs py-1"><strong className="capitalize">{item.category}</strong>: {item.days > 0 ? "+" : ""}{item.days} day(s) — {item.reason}</p>)}</div>}
+              </>
+            )}
+            <div className="mt-5 border-t border-slate-200 dark:border-slate-700 pt-4">
+              <h3 className="font-bold mb-2">Approved & Rejected Leave History</h3>
+              {leaveRecords.filter((leave) => leave.employee?._id === selectedEmployee._id && ["Approved", "Rejected"].includes(leave.status)).length === 0 ? <p className="text-sm text-slate-500">No decided leave requests.</p> : (
+                <div className="space-y-2 max-h-52 overflow-y-auto">{leaveRecords.filter((leave) => leave.employee?._id === selectedEmployee._id && ["Approved", "Rejected"].includes(leave.status)).map((leave) => <div key={leave._id} className="text-xs rounded border border-slate-200 dark:border-slate-700 p-2"><div className="flex justify-between gap-3"><strong>{leave.leaveType}</strong><span className={leave.status === "Approved" ? "text-emerald-600" : "text-red-600"}>{leave.status}</span></div><p>{new Date(leave.startDate).toLocaleDateString()} – {new Date(leave.endDate).toLocaleDateString()} · {leave.workingDays || "—"} working day(s)</p><p>Reason: {leave.reason}</p>{leave.comment && <p>Comment: {leave.comment}</p>}</div>)}</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {qrModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
           <div className="bg-white p-6 rounded-lg shadow-lg w-80">

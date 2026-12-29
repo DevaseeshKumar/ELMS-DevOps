@@ -91,7 +91,8 @@ app.use(cookieParser());
 
 // HTTP Request logging transport
 app.use((req, res, next) => {
-  logger.http(`${req.method} ${req.originalUrl}`);
+  const safeUrl = req.originalUrl.split("?")[0].replace(/(\/reset-password\/)[^/]+/gi, "$1[REDACTED]");
+  logger.http(`${req.method} ${safeUrl}`);
   next();
 });
 
@@ -125,6 +126,8 @@ const chatbotRoutes = require("./routes/chatbotRoutes");
 const healthRoutes = require("./routes/HealthRoutes");
 const { swaggerUi, swaggerSpec } = require("./utils/Swagger");
 const { releaseScheduledMessages } = require("./controllers/messageController");
+const { startLeaveRolloverScheduler, startPrivacyRetentionScheduler } = require("./services/leaveOperationsService");
+const { startEmailQueue } = require("./services/emailQueueService");
 
 // ✅ Swagger UI API Documentation
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
@@ -154,6 +157,9 @@ app.use("/api/messages", messageRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/chatbot", chatbotRoutes);
 setInterval(() => releaseScheduledMessages(io).catch((err) => logger.error(`Scheduled message release failed: ${err.message}`)), 30000).unref();
+if (process.env.NODE_ENV !== "test") startLeaveRolloverScheduler(logger);
+startPrivacyRetentionScheduler(logger);
+startEmailQueue(logger);
 // app.get("/", (req, res) => {
 //   res.sendFile(path.join(__dirname, "loader.html"));
 // });

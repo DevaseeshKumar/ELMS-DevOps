@@ -81,6 +81,8 @@ const LeaveHistory = () => {
 
   const [error, setError] = useState("");
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [cancelModal, setCancelModal] = useState(null);
+  const [cancellationReason, setCancellationReason] = useState("");
 
   useEffect(() => {
     if (location.state?.message) {
@@ -132,7 +134,7 @@ const LeaveHistory = () => {
         }
 
         if (leave.status === "Approved") {
-          const workingDays = getWorkingDatesInRange(leave.startDate, leave.endDate).length;
+          const workingDays = leave.workingDays ?? getWorkingDatesInRange(leave.startDate, leave.endDate).length;
           const type = leave.leaveType.toLowerCase();
           if (type.includes("earned")) summary.earned += workingDays;
           if (type.includes("sick")) summary.sick += workingDays;
@@ -156,6 +158,8 @@ const LeaveHistory = () => {
         return "text-amber-700 bg-amber-100 dark:bg-amber-950/40 dark:text-amber-400 border-amber-200 dark:border-amber-900";
       case "rejected":
         return "text-rose-700 bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 border-rose-200 dark:border-rose-900";
+      case "cancelled":
+        return "text-slate-700 bg-slate-100 border-slate-300 dark:!bg-slate-700 dark:!text-slate-100 dark:!border-slate-500";
       default:
         return "text-slate-600 bg-slate-100 border-slate-200";
     }
@@ -180,6 +184,22 @@ const LeaveHistory = () => {
     const matchesType = filterType ? leave.leaveType === filterType : true;
     return matchesStatus && matchesType;
   });
+  const canRequestCancellation = (leave) => {
+    const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 1);
+    const start = new Date(leave.startDate); start.setHours(0, 0, 0, 0);
+    return ["Pending", "Approved"].includes(leave.status) && start >= tomorrow && leave.changeRequest?.status !== "Pending";
+  };
+
+  const requestCancellation = async () => {
+    if (!cancelModal) return;
+    try {
+      const res = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/employee/leaves/${cancelModal}/cancellation`, { reason: cancellationReason }, { withCredentials: true });
+      toast.success(res.data.message);
+      const refreshed = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/employee/my-leaves`, { withCredentials: true });
+      setLeaves(refreshed.data.sort((a, b) => new Date(b.startDate) - new Date(a.startDate)));
+      setCancelModal(null); setCancellationReason("");
+    } catch (err) { toast.error(err.response?.data?.message || "Could not request cancellation"); }
+  };
 
   if (loading) return <LoadingScreen />;
   if (!employee) return null;
@@ -342,6 +362,17 @@ const LeaveHistory = () => {
                           )}
                         </div>
                       )}
+                      {canRequestCancellation(leave) && <button onClick={() => setCancelModal(leave._id)} className="mt-3 text-xs font-semibold px-3 py-1.5 rounded bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 dark:!bg-red-950 dark:!text-red-100 dark:!border-red-800 dark:hover:!bg-red-900">Request cancellation</button>}
+                      {leave.changeRequest?.status === "Pending" && <p className="mt-3 text-xs text-amber-600 font-semibold">Cancellation request pending review</p>}
+                      {leave.changeRequest?.type === "Cancellation" && leave.changeRequest.status === "Rejected" && (
+                        <details className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+                          <summary className="font-semibold cursor-pointer">Cancellation request rejected — view details</summary>
+                          <p className="mt-1">Your leave remains {leave.status.toLowerCase()}.</p>
+                          <p className="mt-1">Reviewed by: {leave.changeRequest.reviewedBy?.username ? `${leave.changeRequest.reviewedBy.username} (${leave.changeRequest.reviewedBy.role})` : "Not recorded"}</p>
+                          {leave.changeRequest.reviewComment && <p className="mt-1">Reviewer comment: {leave.changeRequest.reviewComment}</p>}
+                          {leave.changeRequest.reviewedAt && <p className="mt-1">Reviewed: {new Date(leave.changeRequest.reviewedAt).toLocaleString()}</p>}
+                        </details>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -350,6 +381,7 @@ const LeaveHistory = () => {
           </div>
         </div>
       </div>
+      {cancelModal && <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"><div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl p-6 shadow-xl"><h3 className="text-lg font-bold">Request leave cancellation</h3><p className="text-sm text-slate-500 mt-2">Your balance is restored only after approval.</p><textarea value={cancellationReason} onChange={(e) => setCancellationReason(e.target.value)} placeholder="Reason (optional)" className="w-full border rounded-lg p-3 mt-4" rows="3"/><div className="flex justify-end gap-3 mt-5"><button onClick={() => setCancelModal(null)} className="px-4 py-2 border rounded-lg">Keep leave</button><button onClick={requestCancellation} className="px-4 py-2 bg-red-600 text-white rounded-lg">Send request</button></div></div></div>}
       <Footer />
     </div>
   );

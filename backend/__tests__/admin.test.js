@@ -450,6 +450,11 @@ describe("Admin API — /api/admin", () => {
 
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
+      const employee = res.body.find((entry) => entry.email === "employee@test.com");
+      expect(employee).toBeDefined();
+      expect(employee).not.toHaveProperty("password");
+      expect(employee).not.toHaveProperty("refreshTokens");
+      expect(employee).not.toHaveProperty("resetToken");
     });
   });
 
@@ -579,6 +584,72 @@ describe("Admin API — /api/admin", () => {
   describe("Leave Management", () => {
     let testLeaveId;
 
+    it("serializes previous-year adjustment with next-year earned-leave approval", async () => {
+      const employee = await User.create({ role: "employee", username: "Rollover Race", email: "rollover-race@test.com", employeeId: "ROLLOVERRACE" });
+      const year = new Date().getFullYear();
+      const { getOrCreateBalance } = require("../services/leaveBalanceService");
+      await getOrCreateBalance(employee._id, year);
+      await getOrCreateBalance(employee._id, year + 1);
+      const leave = await Leave.create({ employee: employee._id, startDate: new Date(Date.UTC(year + 1, 1, 1)), endDate: new Date(Date.UTC(year + 1, 1, 15)), leaveType: "Earned Leave", reason: "Race test", status: "Pending", workingDays: 9, balanceYear: year + 1 });
+      const [adjustment, approval] = await Promise.all([
+        request(app).post(`/api/admin/employee/${employee._id}/leave-balance/adjustments`).set("Cookie", getAdminCookie()).send({ year, category: "earned", days: -8, reason: "Correction" }),
+        request(app).put(`/api/admin/leave-decision/${leave._id}`).set("Cookie", getAdminCookie()).send({ action: "Approved" }),
+      ]);
+      expect([adjustment.status, approval.status].sort()).toEqual([200, 409]);
+      const balance = await require("../models/LeaveBalance").findOne({ employee: employee._id, year: year + 1 });
+      expect(balance.earned.allocation + balance.earned.carriedForward + balance.earned.adjusted - balance.earned.used).toBeGreaterThanOrEqual(0);
+    });
+
+    it("allows only admins to retry an exhausted leave email once", async () => {
+      const EmailJob = require("../models/EmailJob");
+      const job = await EmailJob.create({ to: "employee@example.com", subject: "Leave decision", text: "Decision", status: "failed", attempts: 5, lastError: "SMTP unavailable" });
+      expect((await request(app).get("/api/admin/leave-email-failures")).status).toBe(401);
+      const list = await request(app).get("/api/admin/leave-email-failures").set("Cookie", getAdminCookie());
+      expect(list.body.some((entry) => entry._id === String(job._id))).toBe(true);
+      const first = await request(app).post(`/api/admin/leave-email-failures/${job._id}/retry`).set("Cookie", getAdminCookie());
+      const second = await request(app).post(`/api/admin/leave-email-failures/${job._id}/retry`).set("Cookie", getAdminCookie());
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(409);
+      expect((await EmailJob.findById(job._id)).status).toBe("pending");
+    });
+
+    it("rejects a concurrent adjustment that would overdraw the balance", async () => {
+      const employee = await User.create({ role: "employee", username: "Adjustment Race", email: "adjustment-race@test.com", employeeId: "ADJUSTRACE" });
+      const year = new Date().getFullYear();
+      const Balance = require("../models/LeaveBalance");
+      await Balance.create({ employee: employee._id, year });
+      const responses = await Promise.all([1, 2].map(() => request(app).post(`/api/admin/employee/${employee._id}/leave-balance/adjustments`).set("Cookie", getAdminCookie()).send({ year, category: "casual", days: -6, reason: "Correction" })));
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
+      const balance = await Balance.findOne({ employee: employee._id, year });
+      expect(balance.casual.adjusted).toBe(-6);
+      expect(balance.adjustments).toHaveLength(1);
+    });
+
+    it("rolls back cancellation and balance when the audit write fails", async () => {
+      const employee = await User.create({ role: "employee", username: "Audit Rollback", email: "cancel-audit-rollback@test.com", employeeId: "AUDITROLLBACK" });
+      const start = new Date(); start.setUTCDate(start.getUTCDate() + 14);
+      const year = start.getUTCFullYear();
+      const leave = await Leave.create({ employee: employee._id, startDate: start, endDate: start, leaveType: "Casual Leave", reason: "Test", status: "Approved", workingDays: 1, balanceYear: year, changeRequest: { type: "Cancellation", status: "Pending" } });
+      const Balance = require("../models/LeaveBalance");
+      await Balance.create({ employee: employee._id, year, casual: { used: 1 } });
+      await expect(require("../services/cancellationService").reviewCancellation(leave._id, "Approved", "", { username: "Admin", role: "Admin" }, async () => { throw new Error("Audit unavailable"); })).rejects.toThrow("Audit unavailable");
+      expect((await Leave.findById(leave._id)).status).toBe("Approved");
+      expect((await Balance.findOne({ employee: employee._id, year })).casual.used).toBe(1);
+    });
+
+    it("releases the balance only once when cancellation reviews occur simultaneously", async () => {
+      const employee = await User.create({ role: "employee", username: "Cancellation Test", email: "cancel-concurrency@test.com", employeeId: "CANCELCONCURRENT" });
+      const start = new Date(); start.setUTCDate(start.getUTCDate() + 14);
+      const year = start.getUTCFullYear();
+      const leave = await Leave.create({ employee: employee._id, startDate: start, endDate: start, leaveType: "Casual Leave", reason: "Test", status: "Approved", workingDays: 1, balanceYear: year, changeRequest: { type: "Cancellation", status: "Pending", requestedAt: new Date() } });
+      const Balance = require("../models/LeaveBalance");
+      await Balance.create({ employee: employee._id, year, casual: { used: 2 } });
+      const responses = await Promise.all([1, 2].map(() => request(app).put(`/api/admin/leaves/${leave._id}/cancellation`).set("Cookie", getAdminCookie()).send({ action: "Approved" })));
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+      expect((await Balance.findOne({ employee: employee._id, year })).casual.used).toBe(1);
+      expect((await Leave.findById(leave._id)).status).toBe("Cancelled");
+    });
+
     beforeAll(async () => {
       const emp = getTestEmployee();
       const leave = await Leave.create({
@@ -593,6 +664,15 @@ describe("Admin API — /api/admin", () => {
     });
 
     describe("GET /leaves", () => {
+      it("prioritizes pending requests before paginating", async () => {
+        const employee = await User.create({ role: "employee", username: "Pagination Ordering", email: "pagination-order@test.com", employeeId: "PAGINATIONORDER" });
+        await Leave.create({ employee: employee._id, startDate: new Date("2027-02-01"), endDate: new Date("2027-02-01"), leaveType: "Casual Leave", reason: "Pending", status: "Pending", appliedAt: new Date("2026-01-01") });
+        await Leave.create({ employee: employee._id, startDate: new Date("2027-02-02"), endDate: new Date("2027-02-02"), leaveType: "Casual Leave", reason: "Approved", status: "Approved", appliedAt: new Date("2026-12-01") });
+        const response = await request(app).get("/api/admin/leaves?search=PAGINATIONORDER&page=1&limit=1").set("Cookie", getAdminCookie());
+        expect(response.status).toBe(200);
+        expect(response.body.data[0].status).toBe("Pending");
+        expect(response.body.pagination.total).toBe(2);
+      });
       it("should list all leave requests", async () => {
         const res = await request(app)
           .get("/api/admin/leaves")
@@ -612,6 +692,27 @@ describe("Admin API — /api/admin", () => {
     });
 
     describe("PUT /leave-decision/:leaveId", () => {
+      it("rolls back approval, balance and email when audit recording fails", async () => {
+        const employee = await User.create({ role: "employee", username: "Decision Audit", email: "decision-audit@test.com", employeeId: "DECISIONAUDIT" });
+        const year = new Date().getFullYear();
+        const leave = await Leave.create({ employee: employee._id, startDate: new Date(), endDate: new Date(), leaveType: "Casual Leave", reason: "Test", status: "Pending", workingDays: 1, balanceYear: year });
+        const Balance = require("../models/LeaveBalance");
+        await Balance.create({ employee: employee._id, year });
+        require("../utils/auditLogger").recordAuditLog.mockRejectedValueOnce(new Error("Audit unavailable"));
+        const response = await request(app).put(`/api/admin/leave-decision/${leave._id}`).set("Cookie", getAdminCookie()).send({ action: "Approved" });
+        expect(response.status).toBe(500);
+        expect((await Leave.findById(leave._id)).status).toBe("Pending");
+        expect((await Balance.findOne({ employee: employee._id, year })).casual.used).toBe(0);
+        expect(await require("../models/EmailJob").countDocuments({ to: employee.email })).toBe(0);
+      });
+      it("allows only one concurrent decision and charges the balance once", async () => {
+        const employee = await User.create({ role: "employee", username: "Concurrent Test", email: "concurrent-leave@test.com", employeeId: "CONCURRENT001" });
+        const leave = await Leave.create({ employee: employee._id, startDate: new Date("2027-02-01"), endDate: new Date("2027-02-01"), leaveType: "Casual Leave", reason: "Test", status: "Pending", workingDays: 1, balanceYear: 2027 });
+        const responses = await Promise.all([1, 2].map(() => request(app).put(`/api/admin/leave-decision/${leave._id}`).set("Cookie", getAdminCookie()).send({ action: "Approved" })));
+        expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+        const balance = await require("../models/LeaveBalance").findOne({ employee: employee._id, year: 2027 });
+        expect(balance.casual.used).toBe(1);
+      });
       it("should approve a leave request", async () => {
         const res = await request(app)
           .put(`/api/admin/leave-decision/${testLeaveId}`)
@@ -664,6 +765,16 @@ describe("Admin API — /api/admin", () => {
     });
 
     describe("DELETE /leaves/:id", () => {
+      it("restores approved balance only once for simultaneous deletions", async () => {
+        const employee = await User.create({ role: "employee", username: "Delete Race", email: "delete-race@test.com", employeeId: "DELETERACE" });
+        const year = new Date().getFullYear();
+        const leave = await Leave.create({ employee: employee._id, startDate: new Date(), endDate: new Date(), leaveType: "Casual Leave", reason: "Test", status: "Approved", workingDays: 1, balanceYear: year });
+        const Balance = require("../models/LeaveBalance");
+        await Balance.create({ employee: employee._id, year, casual: { used: 2 } });
+        const responses = await Promise.all([1, 2].map(() => request(app).delete(`/api/admin/leaves/${leave._id}`).set("Cookie", getAdminCookie())));
+        expect(responses.map((response) => response.status).sort()).toEqual([200, 404]);
+        expect((await Balance.findOne({ employee: employee._id, year })).casual.used).toBe(1);
+      });
       it("should delete a leave request", async () => {
         const emp = getTestEmployee();
         const leave = await Leave.create({
@@ -749,7 +860,27 @@ describe("Admin API — /api/admin", () => {
     });
 
     describe("POST /audit-logs/delete-range", () => {
+      it("rolls back range deletion if the audit write fails", async () => {
+        const log = await AuditLog.create({ eventType: "test.rollback", action: "Preserved", method: "POST", path: "/test", statusCode: 200, outcome: "success", createdAt: new Date("2019-06-01T00:00:00Z") });
+        require("../utils/auditLogger").recordAuditLog.mockRejectedValueOnce(new Error("Audit unavailable"));
+        const response = await request(app).post("/api/admin/audit-logs/delete-range").set("Cookie", getAdminCookie()).send({ from: "2019-01-01T00:00:00Z", to: "2019-12-31T23:59:59Z" });
+        expect(response.status).toBe(500);
+        expect(await AuditLog.findById(log._id)).not.toBeNull();
+      });
+      it("deletes only selected audit records and requires admin access", async () => {
+        const first = await AuditLog.create({ eventType: "test.selected", action: "Selected", method: "POST", path: "/test", statusCode: 200, outcome: "success" });
+        const other = await AuditLog.create({ eventType: "test.unselected", action: "Not selected", method: "POST", path: "/test", statusCode: 200, outcome: "success" });
+        expect((await request(app).post("/api/admin/audit-logs/delete-selected").send({ ids: [String(first._id)] })).status).toBe(401);
+        const response = await request(app).post("/api/admin/audit-logs/delete-selected").set("Cookie", getAdminCookie()).send({ ids: [String(first._id)] });
+        expect(response.status).toBe(200);
+        expect(response.body.deletedCount).toBe(1);
+        expect(await AuditLog.findById(first._id)).toBeNull();
+        expect(await AuditLog.findById(other._id)).not.toBeNull();
+        expect((await request(app).post("/api/admin/audit-logs/delete-selected").set("Cookie", getAdminCookie()).send({ ids: [] })).status).toBe(400);
+      });
       it("should delete audit logs by date range", async () => {
+        const oldLog = await AuditLog.create({ eventType: "test.old", action: "Old event", method: "POST", path: "/test", statusCode: 200, outcome: "success", createdAt: new Date("2020-06-01T00:00:00Z") });
+        const recentLog = await AuditLog.create({ eventType: "test.recent", action: "Recent event", method: "POST", path: "/test", statusCode: 200, outcome: "success" });
         const res = await request(app)
           .post("/api/admin/audit-logs/delete-range")
           .set("Cookie", getAdminCookie())
@@ -759,6 +890,8 @@ describe("Admin API — /api/admin", () => {
           });
 
         expect(res.status).toBe(200);
+        expect(await AuditLog.findById(oldLog._id)).toBeNull();
+        expect(await AuditLog.findById(recentLog._id)).not.toBeNull();
       });
 
       it("should return 400 for missing dates", async () => {

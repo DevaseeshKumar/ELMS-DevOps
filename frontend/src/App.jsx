@@ -42,6 +42,8 @@ import NotFoundTV from "./pages/NotFoundTV";
 import Messages from "./pages/Messages";
 import NotificationHistory from "./pages/NotificationHistory";
 import LeaveCalendar from "./pages/LeaveCalendar";
+import LeaveSettings from "./pages/LeaveSettings";
+import LeaveEmailFailures from "./pages/LeaveEmailFailures";
 import ChatbotWidget from "./components/ChatbotWidget";
 import GlobalSearchModal from "./components/GlobalSearchModal";
 import { isPublicRoute } from "./utils/publicRoutes";
@@ -66,7 +68,6 @@ function RouteAuditTracker() {
   const visitRef = useRef({ route: "", id: "" });
 
   useEffect(() => {
-    const sessionId = getAuditSessionId();
     const routePath = location.pathname || "/";
 
     // Generate a new visit ID only when route truly changes (not on StrictMode re-render)
@@ -77,28 +78,6 @@ function RouteAuditTracker() {
       };
     }
 
-    const visitId = visitRef.current.id;
-
-    // Debounce: wait 100ms to absorb StrictMode double-fires.
-    // The backend middleware eagerly creates the route log on the first API call,
-    // so this POST mainly serves pages with no API calls.
-    const timer = setTimeout(() => {
-      axios.post(`${import.meta.env.VITE_API_BASE_URL || ""}/api/audit/route-visit`, {
-        route: routePath,
-        visitId,
-      }, {
-        withCredentials: true,
-        headers: {
-          "X-Frontend-Route": routePath,
-          "X-Audit-Session-Id": sessionId,
-          "X-Audit-Visit-Id": visitId,
-        },
-      }).catch((error) => {
-        console.error("Failed to track frontend route", error);
-      });
-    }, 100);
-
-    return () => clearTimeout(timer);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -279,6 +258,8 @@ export default function App() {
           <Route path="/admin/manage-employees" element={<ViewEmployees />} />
           <Route path="/admin/update-employee/:id" element={<UpdateEmployee />} />
           <Route path="/admin/add-employee" element={<AddEmployee />} />
+          <Route path="/admin/leave-settings" element={<LeaveSettings />} />
+          <Route path="/admin/leave-email-failures" element={<LeaveEmailFailures />} />
 
           {/* HR Routes */}
           <Route path="/hr/register" element={<HRRegister />} />

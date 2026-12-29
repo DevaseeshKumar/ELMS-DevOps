@@ -44,7 +44,7 @@ const PUBLIC_HOLIDAYS = [
   "2027-12-25", // Christmas Day
 ];
 
-const calculateDaysDetails = (startDate, endDate) => {
+const calculateDaysDetails = (startDate, endDate, holidayDates = PUBLIC_HOLIDAYS) => {
   const start = new Date(startDate);
   const end = new Date(endDate);
   
@@ -64,7 +64,7 @@ const calculateDaysDetails = (startDate, endDate) => {
     const dateStr = current.toISOString().slice(0, 10);
     
     const isWknd = day === 0 || day === 6;
-    const isHldy = PUBLIC_HOLIDAYS.includes(dateStr);
+    const isHldy = holidayDates.includes(dateStr);
 
     if (isWknd) {
       weekends++;
@@ -94,6 +94,7 @@ const ApplyLeave = () => {
   latitude: "",
   longitude: "",
   ipAddress: "",
+  locationConsent: false,
 });
 
 const fetchIPAddress = async () => {
@@ -107,6 +108,17 @@ const fetchIPAddress = async () => {
   }
 };
   const [submitting, setSubmitting] = useState(false);
+  const [configuredHolidays, setConfiguredHolidays] = useState(null);
+  const [leaveBalance, setLeaveBalance] = useState(null);
+
+  const fetchLeaveBalance = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/employee/leave-balance`, { withCredentials: true });
+      setLeaveBalance(res.data);
+    } catch (error) {
+      console.error("Failed to fetch leave balance", error);
+    }
+  };
 
   useEffect(() => {
     if (location.state?.message) {
@@ -128,6 +140,10 @@ useEffect(() => {
       setForm((prev) => ({ ...prev, employeeId: employee.employeeId }));
       getCurrentLocation();
       fetchIPAddress(); // fetch IP here
+      fetchLeaveBalance();
+      axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/employee/public-holidays`, { withCredentials: true })
+        .then((res) => setConfiguredHolidays([...new Set([...PUBLIC_HOLIDAYS, ...res.data.map((holiday) => holiday.date.slice(0, 10))])] ))
+        .catch(() => setConfiguredHolidays(null));
     }
   }
 }, [employee, loading, navigate]);
@@ -142,8 +158,8 @@ useEffect(() => {
             longitude: position.coords.longitude,
           }));
         },
-        (error) => {
-          toast.warn("Location access denied. Location won't be stored.");
+        () => {
+          toast.warn("Location is required to apply for leave. Enable location access and retry.");
         }
       );
     } else {
@@ -161,6 +177,8 @@ useEffect(() => {
     if (new Date(form.startDate) > new Date(form.endDate)) {
       return toast.error("End date must be after start date.");
     }
+    if (!form.locationConsent) return toast.error("Please consent to collection of location metadata before applying.");
+    if (form.latitude === "" || form.longitude === "" || !form.ipAddress) return toast.error("GPS coordinates and a verifiable IP address are required before applying. Please enable location access and try again.");
 
     setSubmitting(true);
 
@@ -172,6 +190,7 @@ useEffect(() => {
       );
 
       toast.success(res.data.message || "Leave applied successfully!");
+      await fetchLeaveBalance();
       setForm({
         employeeId: employee.employeeId,
         startDate: "",
@@ -180,7 +199,11 @@ useEffect(() => {
         reason: "",
         latitude: "",
         longitude: "",
+        ipAddress: "",
+        locationConsent: false,
       });
+      getCurrentLocation();
+      fetchIPAddress();
     } catch (err) {
       toast.error(err.response?.data?.message || "Leave application failed.");
     } finally {
@@ -220,6 +243,18 @@ useEffect(() => {
                 />
               </div>
 
+              {leaveBalance && (
+                <div className="grid grid-cols-3 gap-2">
+                  {Object.entries(leaveBalance.categories).map(([category, values]) => (
+                    <div key={category} className="rounded-lg bg-slate-100 dark:bg-slate-700/50 p-2 text-center">
+                      <p className="text-[10px] uppercase font-semibold text-slate-500 dark:text-slate-300">{category}</p>
+                      <p className="text-lg font-bold text-cyan-700 dark:text-cyan-300">{values.available}</p>
+                      <p className="text-[10px] text-slate-500">days available</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Start Date</label>
@@ -251,19 +286,19 @@ useEffect(() => {
                   <p className="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[10px] mb-1">Calculated Leave Duration</p>
                   <div className="flex justify-between">
                     <span>Total Days in Range:</span>
-                    <span className="font-bold text-slate-900 dark:text-white">{calculateDaysDetails(form.startDate, form.endDate).totalDays}</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{calculateDaysDetails(form.startDate, form.endDate, configuredHolidays || PUBLIC_HOLIDAYS).totalDays}</span>
                   </div>
                   <div className="flex justify-between text-slate-500 dark:text-slate-400">
                     <span>Weekends Excluded:</span>
-                    <span>{calculateDaysDetails(form.startDate, form.endDate).weekends}</span>
+                    <span>{calculateDaysDetails(form.startDate, form.endDate, configuredHolidays || PUBLIC_HOLIDAYS).weekends}</span>
                   </div>
                   <div className="flex justify-between text-slate-500 dark:text-slate-400">
                     <span>Public Holidays Excluded:</span>
-                    <span>{calculateDaysDetails(form.startDate, form.endDate).holidays}</span>
+                    <span>{calculateDaysDetails(form.startDate, form.endDate, configuredHolidays || PUBLIC_HOLIDAYS).holidays}</span>
                   </div>
                   <div className="flex justify-between border-t border-cyan-200 dark:border-slate-600/60 pt-2 font-bold text-xs text-cyan-800 dark:text-cyan-300 mt-1">
                     <span>Actual Leave Duration:</span>
-                    <span className="text-sm font-extrabold">{calculateDaysDetails(form.startDate, form.endDate).workingDays} day(s)</span>
+                    <span className="text-sm font-extrabold">{calculateDaysDetails(form.startDate, form.endDate, configuredHolidays || PUBLIC_HOLIDAYS).workingDays} day(s)</span>
                   </div>
                 </div>
               )}
@@ -301,6 +336,16 @@ useEffect(() => {
               <input type="hidden" name="latitude" value={form.latitude} />
               <input type="hidden" name="longitude" value={form.longitude} />
               <input type="hidden" name="ipAddress" value={form.ipAddress} />
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-3 text-xs">
+                <p className="font-semibold text-slate-700 dark:text-slate-200">Verification status</p>
+                <p className={form.latitude !== "" && form.longitude !== "" ? "text-emerald-600 dark:text-emerald-400 mt-1" : "text-amber-600 dark:text-amber-400 mt-1"}>GPS: {form.latitude !== "" && form.longitude !== "" ? "Location captured" : "Waiting for location permission"}</p>
+                <p className={form.ipAddress ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>IP address: {form.ipAddress ? "Captured" : "Verifying connection"}</p>
+                <button type="button" onClick={() => { getCurrentLocation(); fetchIPAddress(); }} className="mt-2 font-semibold text-cyan-700 dark:text-cyan-300 underline">Retry verification</button>
+              </div>
+              <label className="flex gap-2 items-start text-xs text-slate-600 dark:text-slate-300">
+                <input type="checkbox" checked={form.locationConsent} onChange={(e) => setForm({ ...form, locationConsent: e.target.checked })} className="mt-0.5" />
+                <span>I consent to the collection of approximate location and IP metadata for this leave application, as described in the Privacy Policy.</span>
+              </label>
 
               <button
                 type="submit"

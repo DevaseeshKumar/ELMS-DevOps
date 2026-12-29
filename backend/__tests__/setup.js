@@ -8,7 +8,7 @@
  * - Provides helper functions for test authentication
  */
 
-const { MongoMemoryServer } = require("mongodb-memory-server");
+const { MongoMemoryReplSet } = require("mongodb-memory-server");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -27,7 +27,7 @@ let testAdmin, testHR, testHRUnapproved, testEmployee;
 // ─── Before All Tests ────────────────────────────────────────────────────────
 beforeAll(async () => {
   // Start in-memory MongoDB
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   const uri = mongoServer.getUri();
 
   // Disconnect any existing connection from server.js auto-connect

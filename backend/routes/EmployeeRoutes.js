@@ -12,6 +12,9 @@ const {
   applyLeave,
   getLoggedInEmployee,
   getMyLeaves,
+  getMyLeaveBalance,
+  requestLeaveCancellation,
+  getPublicHolidays,
   getMyProfile,
   updateMyProfile,
   uploadEmployeeProfilePicture,
@@ -34,6 +37,9 @@ router.get("/me", authorize("employee"), getLoggedInEmployee);
 router.get("/my-profile", authorize("employee"), getMyProfile);
 router.put("/my-profile", authorize("employee"), validateProfileUpdate, updateMyProfile);
 router.get("/my-leaves", authorize("employee"), getMyLeaves);
+router.get("/leave-balance", authorize("employee"), getMyLeaveBalance);
+router.get("/public-holidays", authorize("employee"), getPublicHolidays);
+router.post("/leaves/:leaveId/cancellation", authorize("employee"), requestLeaveCancellation);
 
 router.post("/logout", async (req, res) => {
   const refreshToken = req.cookies?.refreshToken;

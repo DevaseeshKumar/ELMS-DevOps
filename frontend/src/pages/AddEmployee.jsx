@@ -21,6 +21,7 @@ const AddEmployee = () => {
     phone: "",
     gender: "",
     department: "",
+    joiningDate: "",
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -64,6 +65,7 @@ const AddEmployee = () => {
         phone: "",
         gender: "",
         department: "",
+        joiningDate: "",
       });
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to add employee", {
@@ -85,6 +87,7 @@ const AddEmployee = () => {
     { name: "email", label: "Email Address", type: "email", placeholder: "e.g. john@company.com", icon: <FaEnvelope /> },
     { name: "phone", label: "Phone Number", type: "text", placeholder: "e.g. +91 98765 43210", icon: <FaPhone /> },
     { name: "department", label: "Department", type: "text", placeholder: "e.g. Engineering", icon: <FaBuilding /> },
+    { name: "joiningDate", label: "Joining Date", type: "date", icon: <FaIdBadge /> },
   ];
 
   return (

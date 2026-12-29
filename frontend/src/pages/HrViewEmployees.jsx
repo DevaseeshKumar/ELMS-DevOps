@@ -15,6 +15,9 @@ const ViewEmployeesHR = () => {
   const navigate = useNavigate();
   const [employees, setEmployees] = useState([]);
   const [leaveSummary, setLeaveSummary] = useState({});
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [employeeDetails, setEmployeeDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
 
   useEffect(() => {
     if (!loading && !hr) {
@@ -128,6 +131,20 @@ const ViewEmployeesHR = () => {
     saveAs(fileData, "Employees_HR_View.xlsx");
   };
 
+  const viewEmployeeDetails = async (employee) => {
+    setSelectedEmployee(employee);
+    setEmployeeDetails(null);
+    setDetailsLoading(true);
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/hr/hr-employees/${employee._id}/leave-details`, { withCredentials: true });
+      setEmployeeDetails(res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not load employee leave details");
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
   return (
     <div className="flex flex-col min-h-screen">
       <main className="flex-grow">
@@ -188,12 +205,25 @@ const ViewEmployeesHR = () => {
                       <p><strong>Sick Leave:</strong> {summary.sickDays.size} days</p>
                       <p><strong>Casual Leave:</strong> {summary.casualDays.size} days</p>
                     </div>
+                    <button onClick={() => viewEmployeeDetails(emp)} className="mt-4 w-full bg-indigo-600 text-white px-3 py-2 rounded hover:bg-indigo-700 transition text-sm font-semibold">View Employee Details</button>
                   </div>
                 );
               })}
             </div>
           )}
         </div>
+        {selectedEmployee && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
+              <div className="flex justify-between gap-4 border-b pb-4 mb-4 dark:border-slate-700"><div><h2 className="text-xl font-bold">{selectedEmployee.username}</h2><p className="text-sm text-slate-500">{selectedEmployee.employeeId} · {selectedEmployee.department || "No department"}</p></div><button onClick={() => setSelectedEmployee(null)} className="bg-slate-600 text-white px-3 py-1 rounded text-sm">Close</button></div>
+              {detailsLoading ? <p className="text-sm text-slate-500">Loading employee details…</p> : employeeDetails && <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-5"><p><strong>Email:</strong> {employeeDetails.employee.email}</p><p><strong>Phone:</strong> {employeeDetails.employee.phone || "Not recorded"}</p><p><strong>Gender:</strong> {employeeDetails.employee.gender || "Not recorded"}</p><p><strong>Department:</strong> {employeeDetails.employee.department || "Not recorded"}</p></div>
+                <h3 className="font-bold mb-3">{employeeDetails.year} Leave Balance</h3><div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">{Object.entries(employeeDetails.categories).map(([category, values]) => <div key={category} className="border dark:border-slate-700 rounded-lg p-3"><p className="capitalize font-semibold">{category} Leave</p><p className="text-2xl font-bold text-cyan-600">{values.available} available</p><p className="text-xs text-slate-500">Base {values.allocation} · Carried {values.carriedForward} · Added {values.adjusted} · Pending {values.pending} · Used {values.used}</p></div>)}</div>
+                <div className="border-t dark:border-slate-700 pt-4"><h3 className="font-bold mb-2">Approved & Rejected Leave History</h3>{employeeDetails.leaveHistory.length === 0 ? <p className="text-sm text-slate-500">No decided leave requests.</p> : <div className="space-y-2 max-h-64 overflow-y-auto">{employeeDetails.leaveHistory.map((leave) => <div key={leave._id} className="border dark:border-slate-700 rounded p-2 text-xs"><div className="flex justify-between gap-3"><strong>{leave.leaveType}</strong><span className={leave.status === "Approved" ? "text-emerald-600" : "text-red-600"}>{leave.status}</span></div><p>{new Date(leave.startDate).toLocaleDateString()} – {new Date(leave.endDate).toLocaleDateString()} · {leave.workingDays || "—"} working day(s)</p><p>Reason: {leave.reason}</p>{leave.comment && <p>Comment: {leave.comment}</p>}</div>)}</div>}</div>
+              </>}
+            </div>
+          </div>
+        )}
       </main>
       <Footer />
     </div>

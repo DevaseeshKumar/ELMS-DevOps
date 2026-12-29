@@ -21,6 +21,7 @@ const UpdateEmployee = () => {
     phone: "",
     gender: "",
     department: "",
+    joiningDate: "",
     password: "",
     profileImage: "",
   });
@@ -44,7 +45,7 @@ const UpdateEmployee = () => {
         });
         if (!res.ok) throw new Error("Failed to fetch employee");
         const data = await res.json();
-        setFormData(data);
+        setFormData({ ...data, joiningDate: data.joiningDate ? data.joiningDate.slice(0, 10) : "" });
       } catch (err) {
         console.error("Error loading employee:", err);
         toast.error("Failed to load employee data", {
@@ -130,6 +131,7 @@ const UpdateEmployee = () => {
               { name: "phone", label: "Phone", type: "text" },
               { name: "gender", label: "Gender", type: "text" },
               { name: "department", label: "Department", type: "text" },
+              { name: "joiningDate", label: "Joining Date", type: "date" },
             ].map((field) => (
               <div key={field.name}>
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{field.label}</label>

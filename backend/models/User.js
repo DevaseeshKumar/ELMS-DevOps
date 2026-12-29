@@ -50,6 +50,7 @@ const userSchema = new mongoose.Schema({
     unique: true,
     sparse: true // Allows multiple Admins/HRs without employeeId, but keeps uniqueness for employees
   },
+  joiningDate: { type: Date, default: null },
   totalLeavesPerYear: {
     type: Number,
     default: 20
@@ -80,6 +81,11 @@ const userSchema = new mongoose.Schema({
       pending: { type: Number, default: 0 }
     }
   },
+  geoLocationConsentAt: {
+    type: Date,
+    default: null
+  },
+  leaveRevision: { type: Number, default: 0 },
 
   // Password reset fields
   resetToken: {

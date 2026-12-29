@@ -23,6 +23,9 @@ const ManageLeaves = () => {
   const [rejectingNowId, setRejectingNowId] = useState(null);
   const [showMap, setShowMap] = useState(null);
   const [showInfo, setShowInfo] = useState(null);
+  const [cancellationReviewing, setCancellationReviewing] = useState(null);
+  const [cancellationModal, setCancellationModal] = useState(null);
+  const [cancellationComment, setCancellationComment] = useState("");
 
   // Filters and Deletion States
   const [searchTerm, setSearchTerm] = useState("");
@@ -33,6 +36,8 @@ const ManageLeaves = () => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [singleDeleteId, setSingleDeleteId] = useState(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -49,7 +54,7 @@ const ManageLeaves = () => {
     if (admin) {
       fetchLeaves();
     }
-  }, [admin, searchTerm, filterStatus, filterDepartment]);
+  }, [admin, searchTerm, filterStatus, filterDepartment, page]);
 
   const getDatesInRange = (start, end) => {
     const dates = [];
@@ -69,14 +74,19 @@ const ManageLeaves = () => {
       if (searchTerm) params.search = searchTerm;
       if (filterStatus) params.status = filterStatus;
       if (filterDepartment) params.department = filterDepartment;
+      params.page = page;
+      params.limit = 24;
 
       const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/admin/leaves`, {
         withCredentials: true,
         params,
       });
 
-      const sortedLeaves = res.data.sort((a, b) => {
-        const statusOrder = { Pending: 0, Approved: 1, Rejected: 2 };
+      const payload = Array.isArray(res.data) ? res.data : res.data.data;
+      setPagination(res.data.pagination || null);
+      if (res.data.pagination && page > Math.max(1, res.data.pagination.totalPages)) { setPage(Math.max(1, res.data.pagination.totalPages)); return; }
+      const sortedLeaves = payload.sort((a, b) => {
+        const statusOrder = { Pending: 0, Approved: 1, Rejected: 2, Cancelled: 3 };
         const statusCompare = statusOrder[a.status] - statusOrder[b.status];
         if (statusCompare !== 0) return statusCompare;
         return new Date(b.createdAt) - new Date(a.createdAt);
@@ -112,7 +122,9 @@ const ManageLeaves = () => {
         }
       });
 
-      setLeavesByEmployee(empMap);
+      const ids = [...new Set(sortedLeaves.map((leave) => leave.employee?._id).filter(Boolean))];
+      const balances = await Promise.allSettled(ids.map((id) => axios.get(`${import.meta.env.VITE_API_BASE_URL}/api/admin/employee/${id}/leave-balance`, { withCredentials: true })));
+      setLeavesByEmployee(Object.fromEntries(ids.map((id, index) => [id, balances[index].status === "fulfilled" ? balances[index].value.data.categories : null])));
     } catch (err) {
       console.error(err);
       toast.error("Failed to fetch leave data", {
@@ -235,6 +247,14 @@ const ManageLeaves = () => {
     setSingleDeleteId(id);
   };
 
+  const reviewCancellation = async () => {
+    if (!cancellationModal) return;
+    setCancellationReviewing(cancellationModal.id);
+    try { const res = await axios.put(`${import.meta.env.VITE_API_BASE_URL}/api/admin/leaves/${cancellationModal.id}/cancellation`, { action: cancellationModal.action, comment: cancellationComment }, { withCredentials: true }); toast.success(res.data.message); setCancellationModal(null); setCancellationComment(""); await fetchLeaves(); }
+    catch (err) { toast.error(err.response?.data?.message || "Could not review cancellation"); }
+    finally { setCancellationReviewing(null); }
+  };
+
   const executeSingleDelete = async () => {
     try {
       const res = await axios.delete(
@@ -333,13 +353,13 @@ const ManageLeaves = () => {
               type="text"
               placeholder="Search employee, email, ID..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setPage(1); setSearchTerm(e.target.value); }}
               className="flex-1 min-w-[240px] border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white"
             />
             
             <select
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => { setPage(1); setFilterStatus(e.target.value); }}
               className="border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white text-sm"
             >
               <option value="">All Statuses</option>
@@ -350,7 +370,7 @@ const ManageLeaves = () => {
 
             <select
               value={filterDepartment}
-              onChange={(e) => setFilterDepartment(e.target.value)}
+              onChange={(e) => { setPage(1); setFilterDepartment(e.target.value); }}
               className="border border-slate-300 dark:border-cyan-800 rounded-lg p-2 dark:bg-cyan-950 dark:text-white text-sm"
             >
               <option value="">All Departments</option>
@@ -427,12 +447,11 @@ const ManageLeaves = () => {
                       : "Not reviewed yet"}
                   </p>
                   <p className="text-sm">
-                    <strong>Leave Taken:</strong>
+                    <strong>Current-year leave (used / available):</strong>
                     <br />
-                    Earned: {empLeaves.earnedDays.size} days | Sick:{" "}
-                    {empLeaves.sickDays.size} days | Casual:{" "}
-                    {empLeaves.casualDays.size} days
+                    {empLeaves?.earned ? `Earned: ${empLeaves.earned.used} / ${empLeaves.earned.available} | Sick: ${empLeaves.sick.used} / ${empLeaves.sick.available} | Casual: ${empLeaves.casual.used} / ${empLeaves.casual.available}` : "Balance unavailable"}
                   </p>
+                  {leave.changeRequest?.status === "Pending" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800"><p className="font-bold">Cancellation requested</p><p>{leave.changeRequest.reason || "No reason provided"}</p><div className="flex gap-2 mt-2"><button disabled={cancellationReviewing === leave._id} onClick={() => setCancellationModal({ id: leave._id, action: "Approved" })} className="px-2 py-1 bg-green-600 text-white rounded">Approve cancellation</button><button disabled={cancellationReviewing === leave._id} onClick={() => setCancellationModal({ id: leave._id, action: "Rejected" })} className="px-2 py-1 bg-red-600 text-white rounded">Reject cancellation</button></div></div>}
 
                   <div className="flex gap-2 mt-2">
                     <button
@@ -499,6 +518,7 @@ const ManageLeaves = () => {
             })}
           </div>
         )}
+        {pagination && pagination.totalPages > 1 && <div className="mt-7 flex items-center justify-center gap-4"><button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg bg-slate-200 disabled:opacity-50 dark:bg-slate-700">Previous</button><span className="text-sm text-slate-500">Page {pagination.page} of {pagination.totalPages} · {pagination.total} requests</span><button disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg bg-cyan-600 text-white disabled:opacity-50">Next</button></div>}
 
         {/* Delete Confirm Modal */}
         {deleteConfirmOpen && (
@@ -588,6 +608,7 @@ const ManageLeaves = () => {
             </div>
           </div>
         )}
+        {cancellationModal && <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"><div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-sm"><h3 className="text-lg font-bold mb-2">{cancellationModal.action} cancellation</h3><p className="text-sm text-gray-600 mb-3">Add an optional review comment.</p><textarea rows="3" value={cancellationComment} onChange={(e) => setCancellationComment(e.target.value)} className="w-full border p-2 rounded" placeholder="Review comment"/><div className="flex justify-end gap-2 mt-4"><button onClick={() => setCancellationModal(null)} className="px-4 py-2 bg-gray-400 text-white rounded">Cancel</button><button onClick={reviewCancellation} className={`px-4 py-2 text-white rounded ${cancellationModal.action === "Approved" ? "bg-green-600" : "bg-red-600"}`}>{cancellationModal.action}</button></div></div></div>}
 
         {showMap && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -617,14 +638,27 @@ const ManageLeaves = () => {
 
         {showInfo && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-sm">
-              <h3 className="text-lg font-bold mb-3 text-indigo-700">More Info</h3>
-              <p className="text-sm mb-2">
-                <strong>IP Address:</strong> {showInfo.ipAddress || "Not Available"}
-              </p>
-              <p className="text-sm mb-4">
-                <strong>Location Name:</strong> {showInfo.locationName || "Not Available"}
-              </p>
+            <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-white p-6 rounded-lg shadow-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <h3 className="text-lg font-bold mb-4 text-indigo-700 dark:text-cyan-300">Leave Request Details</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                <p><strong>Employee:</strong> {showInfo.employee?.username || "Employee removed"}</p>
+                <p><strong>Employee ID:</strong> {showInfo.employee?.employeeId || "Not available"}</p>
+                <p><strong>Email:</strong> {showInfo.employee?.email || "Not available"}</p>
+                <p><strong>Department:</strong> {showInfo.employee?.department || "Not available"}</p>
+                <p><strong>Leave Type:</strong> {showInfo.leaveType}</p>
+                <p><strong>Status:</strong> {showInfo.status}</p>
+                <p><strong>Start Date:</strong> {new Date(showInfo.startDate).toLocaleDateString()}</p>
+                <p><strong>End Date:</strong> {new Date(showInfo.endDate).toLocaleDateString()}</p>
+                <p><strong>Working Days Charged:</strong> {showInfo.workingDays || "Legacy request"}</p>
+                <p><strong>Applied:</strong> {showInfo.appliedAt || showInfo.createdAt ? new Date(showInfo.appliedAt || showInfo.createdAt).toLocaleString() : "Not recorded"}</p>
+                <p><strong>Reviewed By:</strong> {showInfo.reviewedBy?.username ? `${showInfo.reviewedBy.username} (${showInfo.reviewedBy.role})` : "Not reviewed"}</p>
+                <p><strong>Reviewed At:</strong> {showInfo.reviewedAt ? new Date(showInfo.reviewedAt).toLocaleString() : "Not reviewed"}</p>
+                <p><strong>IP Address:</strong> {showInfo.ipAddress || "Not available"}</p>
+                <p><strong>Coordinates:</strong> {showInfo.latitude != null && showInfo.longitude != null ? `${showInfo.latitude}, ${showInfo.longitude}` : "Not recorded"}</p>
+                <p className="sm:col-span-2"><strong>Reason:</strong> {showInfo.reason || "Not provided"}</p>
+                <p className="sm:col-span-2"><strong>Decision Comment:</strong> {showInfo.comment || "No comment"}</p>
+                <p className="sm:col-span-2"><strong>Location Name:</strong> {showInfo.locationName || "Not available"}</p>
+              </div>
               <div className="flex justify-end">
                 <button
                   onClick={() => setShowInfo(null)}

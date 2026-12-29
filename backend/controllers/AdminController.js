@@ -14,6 +14,41 @@ const {
 } = require("../utils/emailService");
 const { isValidEmail } = require("../middleware/validation");
 const { recordAuditLog } = require("../utils/auditLogger");
+const { LEAVE_TYPE_TO_CATEGORY, availableDays, getWorkingDays, getOrCreateBalance, getPolicy } = require("../services/leaveBalanceService");
+const LeavePolicy = require("../models/LeavePolicy");
+const Holiday = require("../models/Holiday");
+const { withTransaction } = require("../utils/transaction");
+const { reviewCancellation } = require("../services/cancellationService");
+const { lockEmployeeLeave, reconcileCarryForward } = require("../services/carryForwardService");
+
+const deleteLeavesAtomically = async (leaves, req, eventType, details) => {
+  const LeaveBalance = require("../models/LeaveBalance");
+  const daysById = new Map();
+  for (const leave of leaves) {
+    await getOrCreateBalance(leave.employee, leave.balanceYear || leave.startDate.getUTCFullYear());
+    daysById.set(String(leave._id), leave.workingDays || await getWorkingDays(leave.startDate, leave.endDate));
+  }
+  return withTransaction(async (session) => {
+    const options = session ? { session } : undefined;
+    const current = await Leave.find({ _id: { $in: leaves.map((leave) => leave._id) } }).session(session);
+    const employeeIds = [...new Set(current.map((leave) => String(leave.employee)))].sort();
+    for (const employeeId of employeeIds) { await lockEmployeeLeave(employeeId, session); await reconcileCarryForward(employeeId, session); }
+    for (const leave of current) {
+      const category = LEAVE_TYPE_TO_CATEGORY[leave.leaveType];
+      const field = leave.status === LEAVE_STATUS.APPROVED ? "used" : leave.status === LEAVE_STATUS.PENDING ? "pending" : null;
+      if (category && field) {
+        const balance = await LeaveBalance.findOne({ employee: leave.employee, year: leave.balanceYear || leave.startDate.getUTCFullYear() }).session(session);
+        if (!balance) throw new Error("Leave balance not found");
+        balance[category][field] = Math.max(0, balance[category][field] - daysById.get(String(leave._id)));
+        await balance.save(options);
+      }
+      await leave.deleteOne(options);
+    }
+    for (const employeeId of employeeIds) await reconcileCarryForward(employeeId, session);
+    await recordAuditLog(req, { eventType, action: "Deleted leave request(s)", outcome: "success", statusCode: 200, details: { ...details, deletedCount: current.length } }, { session, strict: true });
+    return current.length;
+  });
+};
 
 // ✅ Create Admin
 const createAdmin = async (req, res) => {
@@ -220,7 +255,9 @@ const updateHRApproval = async (req, res) => {
 
 // ✅ Add employee and send set-password email
 const addEmployee = async (req, res) => {
-  const { username, employeeId, email, phone, gender, department } = req.body;
+  const { username, employeeId, email, phone, gender, department, joiningDate } = req.body;
+
+  if (joiningDate && Number.isNaN(new Date(joiningDate).getTime())) return res.status(400).json({ message: "Invalid joining date" });
 
   try {
     if (!req.session?.admin) {
@@ -242,6 +279,7 @@ const addEmployee = async (req, res) => {
       phone,
       gender,
       department,
+      joiningDate: joiningDate || null,
       resetToken: token,
       resetTokenExpiry: expiry
     });
@@ -281,6 +319,11 @@ const handleLeave = async (req, res) => {
     if (!leave) {
       return res.status(404).json({ message: "Leave not found" });
     }
+    if (leave.status !== LEAVE_STATUS.PENDING) {
+      return res.status(409).json({ message: "Only pending leave requests can be decided" });
+    }
+    const policy = await getPolicy(leave.balanceYear || leave.startDate.getUTCFullYear());
+    if (policy.approvalMode === "hr") return res.status(403).json({ message: "This leave policy requires HR approval" });
 
     leave.status = action;
 
@@ -299,18 +342,34 @@ const handleLeave = async (req, res) => {
       leave.comment = reason;
     }
 
-    await leave.save();
+    const category = LEAVE_TYPE_TO_CATEGORY[leave.leaveType];
+    const balance = await getOrCreateBalance(leave.employee._id, leave.balanceYear || leave.startDate.getUTCFullYear());
+    const days = leave.workingDays || await getWorkingDays(leave.startDate, leave.endDate);
+    await withTransaction(async (session) => {
+      const options = session ? { session } : undefined;
+      await lockEmployeeLeave(leave.employee._id, session);
+      await reconcileCarryForward(leave.employee._id, session);
+      const freshLeave = await Leave.findById(leaveId).session(session);
+      const freshBalance = await require("../models/LeaveBalance").findById(balance._id).session(session);
+      if (!freshLeave || freshLeave.status !== LEAVE_STATUS.PENDING) { const error = new Error("Only pending leave requests can be decided"); error.status = 409; throw error; }
+      if (action === LEAVE_STATUS.APPROVED && availableDays(freshBalance[category]) < days) { const error = new Error("Insufficient leave balance for approval"); error.status = 409; throw error; }
+      freshLeave.status = action; freshLeave.reviewedBy = leave.reviewedBy; freshLeave.reviewedAt = leave.reviewedAt; freshLeave.comment = leave.comment;
+      freshBalance[category].pending = Math.max(0, freshBalance[category].pending - days);
+      if (action === LEAVE_STATUS.APPROVED) freshBalance[category].used += days;
+      await freshLeave.save(options);
+      await freshBalance.save(options);
+      await reconcileCarryForward(leave.employee._id, session);
+      await require("../models/EmailJob").create([{ to: leave.employee.email, subject: `Leave Request ${action}`, text: `Hi ${leave.employee.username},\n\nYour ${leave.leaveType} request from ${leave.startDate.toDateString()} to ${leave.endDate.toDateString()} was ${action.toLowerCase()}.${reason ? `\n\nComment: ${reason}` : ""}\n\nReviewed by: ${req.session.admin.username || "Admin"}` }], options);
+      await recordAuditLog(req, { eventType: "leave.decision", action: `${action} leave request ${leave._id}`, outcome: "success", statusCode: 200, details: { leaveId: leave._id, employeeId: leave.employee._id, action } }, { session, strict: true });
+    });
     await delCacheByPrefix("cache:leaves");
-    try {
-      await sendLeaveDecisionEmail(leave, action, reason);
-    } catch (mailErr) {
-      console.error("Failed to send leave decision email:", mailErr);
-    }
+    req.auditEventHandled = true;
+    try { await require("../models/Notification").create({ recipient: leave.employee._id, title: `Leave Request ${action}`, message: `Your leave request was ${action.toLowerCase()}.` }); } catch (err) { console.error("Leave notification failed:", err); }
 
     res.json({ message: `Leave ${action.toLowerCase()} updated successfully` });
   } catch (err) {
     console.error("Leave Decision Error:", err);
-    res.status(500).json({ message: "Failed to process leave request" });
+    res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to process leave request" });
   }
 };
 
@@ -323,7 +382,7 @@ const getAllLeaveRequests = async (req, res) => {
 
     const leavesCacheKey = `cache:leaves:admin:${req.query.status || ""}:${req.query.department || ""}:${req.query.search || ""}`;
     const cachedLeaves = await getCache(leavesCacheKey);
-    if (cachedLeaves) return res.json(cachedLeaves);
+    if (cachedLeaves && !req.query.page) return res.json(cachedLeaves);
 
     const filter = {};
     if (req.query.status) {
@@ -343,7 +402,7 @@ const getAllLeaveRequests = async (req, res) => {
 
     // Filter by search query (username, email, or employeeId)
     if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search, "i");
+      const searchRegex = new RegExp(String(req.query.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       leaves = leaves.filter(
         (leave) =>
           searchRegex.test(leave.employee?.username) ||
@@ -352,6 +411,15 @@ const getAllLeaveRequests = async (req, res) => {
       );
     }
 
+    const order = { Pending: 0, Approved: 1, Rejected: 2, Cancelled: 3 };
+    leaves.sort((a, b) => (order[a.status] ?? 4) - (order[b.status] ?? 4) || new Date(b.appliedAt || b.createdAt || 0) - new Date(a.appliedAt || a.createdAt || 0) || String(b._id).localeCompare(String(a._id)));
+    const page = Number(req.query.page);
+    if (page) {
+      if (!Number.isInteger(page) || page < 1) return res.status(400).json({ message: "Page must be a positive integer" });
+      const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 100);
+      const total = leaves.length;
+      return res.json({ data: leaves.slice((page - 1) * limit, page * limit), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    }
     await setCache(leavesCacheKey, leaves, 300);
     res.json(leaves);
   } catch (err) {
@@ -573,12 +641,7 @@ const getAllEmployees = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const cacheKey = "cache:employees";
-    const cached = await getCache(cacheKey);
-    if (cached) return res.json(cached);
-
-    const employees = await User.find({ role: "employee" });
-    await setCache(cacheKey, employees, 300);
+    const employees = await User.find({ role: "employee" }).select("username email employeeId department phone gender profileImage joiningDate role");
     res.json(employees);
   } catch (err) {
     console.error("Error fetching employees:", err);
@@ -593,21 +656,127 @@ const getEmployeeById = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const empCacheKey = `cache:employee:${req.params.id}`;
-    const cachedEmp = await getCache(empCacheKey);
-    if (cachedEmp) return res.json(cachedEmp);
-
-    const employee = await User.findOne({ _id: req.params.id, role: "employee" });
+    const employee = await User.findOne({ _id: req.params.id, role: "employee" }).select("username email employeeId department phone gender profileImage joiningDate role");
     if (!employee) {
       return res.status(404).json({ message: "Employee not found" });
     }
 
-    await setCache(empCacheKey, employee, 300);
     res.json(employee);
   } catch (err) {
     console.error("Error fetching employee by ID:", err);
     res.status(500).json({ message: "Failed to fetch employee" });
   }
+};
+
+const getEmployeeLeaveBalance = async (req, res) => {
+  try {
+    if (!req.session?.admin) return res.status(401).json({ message: "Not logged in" });
+    const employee = await User.findOne({ _id: req.params.id, role: "employee" }).select("_id");
+    if (!employee) return res.status(404).json({ message: "Employee not found" });
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const balance = await getOrCreateBalance(employee._id, year);
+    const categories = ["earned", "sick", "casual"].reduce((result, category) => {
+      result[category] = { ...balance[category].toObject(), available: availableDays(balance[category]) };
+      return result;
+    }, {});
+    res.json({ year, categories, adjustments: balance.adjustments });
+  } catch (err) {
+    console.error("Get employee leave balance error:", err);
+    res.status(500).json({ message: "Failed to fetch employee leave balance" });
+  }
+};
+
+const adjustEmployeeLeaveBalance = async (req, res) => {
+  try {
+    if (!req.session?.admin?._id) return res.status(401).json({ message: "Not logged in" });
+    const { category, days, reason, year } = req.body;
+    const parsedDays = Number(days);
+    const balanceYear = Number(year) || new Date().getFullYear();
+    if (!["earned", "sick", "casual"].includes(category) || !Number.isInteger(parsedDays) || !parsedDays || !String(reason || "").trim()) {
+      return res.status(400).json({ message: "Category, a non-zero whole number of days, and a reason are required" });
+    }
+    const employee = await User.findOne({ _id: req.params.id, role: "employee" }).select("_id");
+    if (!employee) return res.status(404).json({ message: "Employee not found" });
+    const balance = await getOrCreateBalance(employee._id, balanceYear);
+    await withTransaction(async (session) => {
+      await lockEmployeeLeave(employee._id, session);
+      await reconcileCarryForward(employee._id, session);
+      const current = await require("../models/LeaveBalance").findById(balance._id).session(session);
+      if (availableDays(current[category]) + parsedDays < 0) { const error = new Error("Adjustment would make the available balance negative"); error.status = 400; throw error; }
+      current[category].adjusted += parsedDays;
+      current.adjustments.push({ category, days: parsedDays, reason: reason.trim(), adjustedBy: req.session.admin._id });
+      await current.save(session ? { session } : undefined);
+      await reconcileCarryForward(employee._id, session);
+      await recordAuditLog(req, { eventType: "leave.balance_adjustment", action: `Adjusted ${category} leave by ${parsedDays} day(s)`, outcome: "success", statusCode: 200, details: { employeeId: employee._id, year: balanceYear, category, days: parsedDays, reason: reason.trim() } }, { session, strict: true });
+    });
+    req.auditEventHandled = true;
+    res.json({ message: "Leave balance adjusted successfully" });
+  } catch (err) {
+    console.error("Adjust employee leave balance error:", err);
+    res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to adjust leave balance" });
+  }
+};
+
+const reviewLeaveCancellation = async (req, res) => {
+  try {
+    if (!req.session?.admin) return res.status(401).json({ message: "Not logged in" });
+    const { action, comment } = req.body;
+    if (!["Approved", "Rejected"].includes(action)) return res.status(400).json({ message: "Action must be Approved or Rejected" });
+    await reviewCancellation(req.params.leaveId, action, comment, { username: req.session.admin.username || "Admin", role: "Admin" }, (session) => recordAuditLog(req, { eventType: "leave.cancellation_decision", action: `${action} leave cancellation`, outcome: "success", statusCode: 200, details: { leaveId: req.params.leaveId, decision: action } }, { session, strict: true }));
+    await delCacheByPrefix("cache:leaves");
+    req.auditEventHandled = true;
+    res.json({ message: `Cancellation ${action.toLowerCase()}` });
+  } catch (err) { res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to review cancellation" }); }
+};
+
+const getLeavePolicy = async (req, res) => {
+  try {
+    if (!req.session?.admin) return res.status(401).json({ message: "Not logged in" });
+    const year = Number(req.query.year) || new Date().getFullYear();
+    let policy = await LeavePolicy.findOne({ year });
+    if (!policy) policy = await LeavePolicy.create({ year });
+    res.json(policy);
+  } catch (err) { res.status(500).json({ message: "Failed to fetch leave policy" }); }
+};
+
+const updateLeavePolicy = async (req, res) => {
+  try {
+    if (!req.session?.admin?._id) return res.status(401).json({ message: "Not logged in" });
+    const year = Number(req.body.year) || new Date().getFullYear();
+    const { allocations, maxEarnedCarryForward, approvalMode } = req.body;
+    if (!allocations || ["earned", "sick", "casual"].some((key) => !Number.isInteger(Number(allocations[key])) || Number(allocations[key]) < 0) || !Number.isInteger(Number(maxEarnedCarryForward)) || Number(maxEarnedCarryForward) < 0 || !["either", "admin", "hr"].includes(approvalMode)) return res.status(400).json({ message: "Invalid leave policy" });
+    const policy = await LeavePolicy.findOneAndUpdate({ year }, { year, allocations, maxEarnedCarryForward, approvalMode }, { new: true, upsert: true, runValidators: true });
+    await recordAuditLog(req, { eventType: "leave.policy_update", action: `Updated leave policy for ${year}`, outcome: "success", statusCode: 200, details: { year, allocations, maxEarnedCarryForward, approvalMode } });
+    req.auditEventHandled = true;
+    res.json(policy);
+  } catch (err) { res.status(500).json({ message: "Failed to update leave policy" }); }
+};
+
+const listHolidays = async (req, res) => {
+  try {
+    if (!req.session?.admin) return res.status(401).json({ message: "Not logged in" });
+    // Preserve the application's existing published holiday calendar when moving to database-backed management.
+    const defaults = [
+      ["2026-01-26","Republic Day"],["2026-03-04","Holi"],["2026-03-20","Eid al-Fitr"],["2026-03-27","Ram Navami"],["2026-04-01","Mahavir Jayanti"],["2026-04-03","Good Friday"],["2026-05-01","Buddha Purnima"],["2026-05-27","Eid al-Adha"],["2026-06-25","Muharram"],["2026-08-15","Independence Day"],["2026-09-04","Janmashtami"],["2026-09-25","Milad-un-Nabi"],["2026-10-02","Gandhi Jayanti"],["2026-10-20","Dussehra"],["2026-11-08","Diwali"],["2026-11-24","Guru Nanak Jayanti"],["2026-12-25","Christmas Day"],
+      ["2027-01-26","Republic Day"],["2027-03-22","Holi"],["2027-03-26","Good Friday"],["2027-05-19","Buddha Purnima"],["2027-08-15","Independence Day"],["2027-09-15","Milad-un-Nabi"],["2027-10-02","Gandhi Jayanti"],["2027-10-09","Dussehra"],["2027-10-29","Diwali"],["2027-11-13","Guru Nanak Jayanti"],["2027-12-25","Christmas Day"]
+    ].map(([date, name]) => ({ date: new Date(`${date}T00:00:00.000Z`), name, year: Number(date.slice(0, 4)) }));
+    await Holiday.bulkWrite(defaults.map((holiday) => ({ updateOne: { filter: { date: holiday.date }, update: { $setOnInsert: holiday }, upsert: true } })));
+    const year = Number(req.query.year);
+    const filter = year ? { year } : {};
+    res.json(await Holiday.find(filter).sort({ date: 1 }));
+  } catch (err) { res.status(500).json({ message: "Failed to fetch holidays" }); }
+};
+
+const createHoliday = async (req, res) => {
+  try {
+    if (!req.session?.admin?._id) return res.status(401).json({ message: "Not logged in" });
+    const date = new Date(req.body.date);
+    if (Number.isNaN(date.getTime()) || !String(req.body.name || "").trim()) return res.status(400).json({ message: "Holiday name and date are required" });
+    const holiday = await Holiday.create({ date, name: req.body.name.trim(), year: date.getUTCFullYear() });
+    await recordAuditLog(req, { eventType: "holiday.create", action: `Created holiday ${holiday.name}`, outcome: "success", statusCode: 201, details: { holidayId: holiday._id } });
+    req.auditEventHandled = true;
+    res.status(201).json(holiday);
+  } catch (err) { res.status(err?.code === 11000 ? 409 : 500).json({ message: err?.code === 11000 ? "A holiday already exists on this date" : "Failed to create holiday" }); }
 };
 
 // ✅ Update Employee
@@ -617,7 +786,8 @@ const updateEmployee = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const { username, email, phone, department, gender } = req.body;
+    const { username, email, phone, department, gender, joiningDate } = req.body;
+    if (joiningDate && Number.isNaN(new Date(joiningDate).getTime())) return res.status(400).json({ message: "Invalid joining date" });
 
     // Check email uniqueness if updating
     if (email) {
@@ -633,8 +803,8 @@ const updateEmployee = async (req, res) => {
 
     const updated = await User.findOneAndUpdate(
       { _id: req.params.id, role: "employee" },
-      { username, email, phone, department, gender },
-      { new: true }
+      { username, email, phone, department, gender, ...(joiningDate !== undefined ? { joiningDate: joiningDate || null } : {}) },
+      { new: true, projection: "username email employeeId department phone gender profileImage joiningDate role" }
     );
 
     if (!updated) {
@@ -821,30 +991,23 @@ const deleteAuditLogs = async (req, res) => {
       return res.status(400).json({ message: "End date/time must be on or after start date/time" });
     }
 
-    const result = await AuditLog.deleteMany({
-      createdAt: {
-        $gte: fromDate,
-        $lte: toDate
-      }
-    });
-
-    await recordAuditLog(req, {
-      eventType: "audit.delete",
-      action: `Deleted audit logs from ${fromDate.toISOString()} to ${toDate.toISOString()}`,
-      outcome: "success",
-      statusCode: 200,
-      details: {
-        from: fromDate.toISOString(),
-        to: toDate.toISOString(),
-        deletedCount: result.deletedCount
-      }
+    const deletedCount = await withTransaction(async (session) => {
+      const result = await AuditLog.deleteMany({ createdAt: { $gte: fromDate, $lte: toDate } }, session ? { session } : undefined);
+      await recordAuditLog(req, {
+        eventType: "audit.delete",
+        action: `Deleted audit logs from ${fromDate.toISOString()} to ${toDate.toISOString()}`,
+        outcome: "success",
+        statusCode: 200,
+        details: { from: fromDate.toISOString(), to: toDate.toISOString(), deletedCount: result.deletedCount }
+      }, { session, strict: true });
+      return result.deletedCount;
     });
     req.auditEventHandled = true;
 
     await delCacheByPrefix("cache:audit_logs");
     res.json({
       message: "Audit logs deleted successfully",
-      deletedCount: result.deletedCount
+      deletedCount
     });
   } catch (err) {
     console.error("Delete audit logs error:", err);
@@ -876,30 +1039,19 @@ const deleteLeaveRequestsRange = async (req, res) => {
       return res.status(400).json({ message: "End date must be on or after start date" });
     }
 
-    const result = await Leave.deleteMany({
+    const leaves = await Leave.find({
       appliedAt: {
         $gte: fromDate,
         $lte: toDate
       }
     });
-
-    await recordAuditLog(req, {
-      eventType: "leave.delete_range",
-      action: `Deleted leave requests from ${fromDate.toISOString()} to ${toDate.toISOString()}`,
-      outcome: "success",
-      statusCode: 200,
-      details: {
-        from: fromDate.toISOString(),
-        to: toDate.toISOString(),
-        deletedCount: result.deletedCount
-      }
-    });
+    const deletedCount = await deleteLeavesAtomically(leaves, req, "leave.delete_range", { from: fromDate.toISOString(), to: toDate.toISOString() });
     req.auditEventHandled = true;
 
     await delCacheByPrefix("cache:leaves");
     res.json({
       message: "Leave requests deleted successfully",
-      deletedCount: result.deletedCount
+      deletedCount
     });
   } catch (err) {
     console.error("Delete leaves range error:", err);
@@ -914,20 +1066,12 @@ const deleteLeaveById = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const leave = await Leave.findByIdAndDelete(req.params.id);
+    const leave = await Leave.findById(req.params.id);
     if (!leave) {
       return res.status(404).json({ message: "Leave request not found" });
     }
-
-    await recordAuditLog(req, {
-      eventType: "leave.delete_single",
-      action: `Deleted leave request ${req.params.id}`,
-      outcome: "success",
-      statusCode: 200,
-      details: {
-        leaveId: req.params.id
-      }
-    });
+    const deletedCount = await deleteLeavesAtomically([leave], req, "leave.delete_single", { leaveId: req.params.id });
+    if (!deletedCount) return res.status(404).json({ message: "Leave request not found" });
     req.auditEventHandled = true;
 
     await delCacheByPrefix("cache:leaves");
@@ -957,6 +1101,13 @@ module.exports = {
   getSingleHR,
   getAllEmployees,
   getEmployeeById,
+  getEmployeeLeaveBalance,
+  adjustEmployeeLeaveBalance,
+  getLeavePolicy,
+  updateLeavePolicy,
+  listHolidays,
+  createHoliday,
+  reviewLeaveCancellation,
   updateEmployee,
   deleteEmployee,
   uploadAdminProfilePicture,

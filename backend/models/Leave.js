@@ -25,7 +25,7 @@ const leaveSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["Pending", "Approved", "Rejected"],
+    enum: ["Pending", "Approved", "Rejected", "Cancelled"],
     default: "Pending",
   },
 
@@ -50,6 +50,10 @@ const leaveSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  geoLocationConsentAt: {
+    type: Date,
+    default: null,
+  },
 
   // Metadata
   appliedAt: {
@@ -68,6 +72,22 @@ const leaveSchema = new mongoose.Schema({
     type: String,
     default: "",
   },
-});
+  changeRequest: {
+    type: { type: String, enum: ["Cancellation", "Amendment"], default: null },
+    reason: { type: String, default: "" },
+    requestedAt: { type: Date, default: null },
+    status: { type: String, enum: ["Pending", "Approved", "Rejected"], default: null },
+    reviewedAt: { type: Date, default: null },
+    reviewedBy: { username: { type: String, default: "" }, role: { type: String, default: "" } },
+    reviewComment: { type: String, default: "" },
+  },
+  workingDays: {
+    type: Number,
+    min: 1,
+  },
+  balanceYear: {
+    type: Number,
+  },
+}, { timestamps: true });
 
 module.exports = mongoose.model("Leave", leaveSchema);

@@ -13,6 +13,8 @@ const {
   getHRLeaveRequests,
   handleHRLeave,
   hrgetAllEmployees,
+  getHREmployeeLeaveDetails,
+  reviewHRLeaveCancellation,
   uploadHRProfilePicture,
   removeHRProfilePicture,
 } = require("../controllers/HrController");
@@ -36,6 +38,8 @@ router.put("/profile", authorize("hr"), validateProfileUpdate, updateHRProfile);
 router.get("/leaves", authorize("hr"), getHRLeaveRequests);
 router.put("/leaves/:leaveId", authorize("hr"), validateLeaveAction, handleHRLeave);
 router.get("/hr-employees", authorize("hr"), hrgetAllEmployees);
+router.get("/hr-employees/:id/leave-details", authorize("hr"), getHREmployeeLeaveDetails);
+router.put("/leaves/:leaveId/cancellation", authorize("hr"), reviewHRLeaveCancellation);
 
 router.post(
   "/upload-profile-picture",

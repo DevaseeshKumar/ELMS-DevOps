@@ -1,7 +1,8 @@
 const jwt = require("jsonwebtoken");
 const AuditLog = require("../models/AuditLog");
 
-const SENSITIVE_KEYS = new Set(["password", "newPassword", "currentPassword", "token", "resetToken"]);
+const SENSITIVE_KEYS = new Set(["password", "newpassword", "currentpassword", "token", "resettoken", "refreshtoken", "latitude", "longitude", "reason", "comment", "body", "message"]);
+const safePath = (value = "") => String(value).split("?")[0].replace(/(\/reset-password\/)[^/]+/gi, "$1[REDACTED]");
 
 /**
  * Promise-based route tracking map.
@@ -142,7 +143,7 @@ const sanitizeObject = (value) => {
   }
 
   return Object.entries(value).reduce((result, [key, currentValue]) => {
-    if (SENSITIVE_KEYS.has(key)) {
+    if (SENSITIVE_KEYS.has(key.toLowerCase())) {
       result[key] = "[REDACTED]";
       return result;
     }
@@ -153,7 +154,7 @@ const sanitizeObject = (value) => {
 };
 
 const buildAction = (req) => {
-  const path = req.originalUrl.split("?")[0];
+  const path = safePath(req.originalUrl);
   return `${req.method} ${path}`;
 };
 
@@ -175,40 +176,37 @@ const getEventType = (req, explicitEventType) => {
 };
 
 const getRequestDetails = (req, extraDetails = {}) => ({
-  params: sanitizeObject(req.params || {}),
-  query: sanitizeObject(req.query || {}),
-  body: sanitizeObject(req.body || {}),
-  frontendRoute: req.headers["x-frontend-route"] || null,
-  deviceInfo: getDeviceInfo(req.headers["user-agent"] || ""),
-  sessionId: req.headers["x-audit-session-id"] || null,
-  ...extraDetails
+  ...sanitizeObject(extraDetails)
 });
 
-const recordAuditLog = async (req, { eventType, action, outcome, statusCode, details = {} }) => {
+const recordAuditLog = async (req, { eventType, action, outcome, statusCode, details = {} }, { session = null, strict = false } = {}) => {
   try {
     const actor = getActorContext(req);
-    const path = req.originalUrl.split("?")[0];
+    const path = safePath(req.originalUrl);
     const deviceInfo = getDeviceInfo(req.headers["user-agent"] || "");
 
-    await AuditLog.create({
+    const entry = {
       eventType: getEventType(req, eventType),
-      action: action || buildAction(req),
+      action: safePath(action || buildAction(req)),
       actorRole: actor.actorRole,
       actorId: actor.actorId,
       actorName: actor.actorName,
       actorEmail: actor.actorEmail,
       method: req.method,
       path,
-      frontendRoute: req.headers["x-frontend-route"] || null,
+      frontendRoute: req.headers["x-frontend-route"] ? safePath(req.headers["x-frontend-route"]) : null,
       deviceInfo,
       statusCode: statusCode || 200,
       outcome: outcome || (statusCode >= 400 ? "failure" : "success"),
-      ipAddress: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || req.socket?.remoteAddress || null,
+      ipAddress: req.ip || req.socket?.remoteAddress || null,
       userAgent: req.headers["user-agent"] || null,
       details: getRequestDetails(req, details)
-    });
+    };
+    if (session) await AuditLog.create([entry], { session });
+    else await AuditLog.create(entry);
   } catch (err) {
     console.error("Audit log write failed:", err.message);
+    if (strict) throw err;
   }
 };
 
@@ -235,6 +233,7 @@ const getTrackerKey = (req) => {
  * so concurrent API calls always find the entry in the map immediately.
  */
 const trackRouteVisit = async (req, routePath) => {
+  return null;
   try {
     const actor = getActorContext(req);
     const sessionId = req.headers["x-audit-session-id"] || req.body?.sessionId || null;
@@ -358,8 +357,8 @@ const updateRouteApiCall = async (req, apiPath, statusCode, outcome) => {
  */
 const auditMiddleware = (req, res, next) => {
   const path = req.originalUrl.split("?")[0];
-
-  if (!path.startsWith("/api/")) {
+  const accountable = /^\/api\/(admin|hr|employee)\//.test(path) || /^\/api\/auth\/(login|logout|forgot-password|reset-password)/.test(path);
+  if (!accountable || !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
     return next();
   }
 
@@ -371,11 +370,6 @@ const auditMiddleware = (req, res, next) => {
   // ── Eagerly create the route log on the FIRST API call for a new visit ──
   // trackRouteVisit sets the map entry synchronously (before its first await),
   // so by the time next() runs and the response finishes, the entry is always in the map.
-  const trackerKey = getTrackerKey(req);
-  const frontendRoute = req.headers["x-frontend-route"] || null;
-  if (trackerKey && frontendRoute && !routeTrackingMap.has(trackerKey)) {
-    void trackRouteVisit(req, frontendRoute);
-  }
 
   res.on("finish", () => {
     if (req.auditEventHandled) {
@@ -387,14 +381,7 @@ const auditMiddleware = (req, res, next) => {
 
     // Attach this API call to the parent route log.
     // If no visit tracking headers → standalone log.
-    void updateRouteApiCall(req, path, logStatusCode, logOutcome).then((attached) => {
-      if (!attached) {
-        recordAuditLog(req, {
-          statusCode: logStatusCode,
-          outcome: logOutcome
-        });
-      }
-    });
+    void recordAuditLog(req, { statusCode: logStatusCode, outcome: logOutcome });
   });
 
   next();

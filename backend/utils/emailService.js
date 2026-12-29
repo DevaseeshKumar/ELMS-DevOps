@@ -121,8 +121,8 @@ const sendLeaveDecisionEmail = async (leave, action, reason) => {
     emailText += `\nReviewed At: ${leave.reviewedAt.toLocaleString()}`;
     emailText += `\n\nRegards,\nELMS Team`;
 
-    await transporter.sendMail({
-        from: `"ELMS" <${EMAIL_USER}>`,
+    const { enqueueEmail } = require("../services/emailQueueService");
+    await enqueueEmail({
         to: leave.employee.email,
         subject: `Leave Request ${action}`,
         text: emailText
@@ -136,6 +136,8 @@ const sendLeaveDecisionEmail = async (leave, action, reason) => {
 };
 
 module.exports = {
+    transporter,
+    EMAIL_USER,
     sendAdminRegistrationEmail,
     sendPasswordResetEmail,
     sendHRApprovalEmail,

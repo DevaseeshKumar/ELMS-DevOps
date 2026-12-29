@@ -5,7 +5,11 @@ const Leave = require("../models/Leave");
 const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
 const { generateResetToken } = require("../utils/tokenUtils");
 const { sendPasswordResetEmail, sendLeaveDecisionEmail } = require("../utils/emailService");
+const { LEAVE_TYPE_TO_CATEGORY, getWorkingDays, availableDays, getOrCreateBalance, getPolicy } = require("../services/leaveBalanceService");
 const { recordAuditLog } = require("../utils/auditLogger");
+const { withTransaction } = require("../utils/transaction");
+const { reviewCancellation } = require("../services/cancellationService");
+const { lockEmployeeLeave, reconcileCarryForward } = require("../services/carryForwardService");
 
 // ✅ HR Registration
 const registerHR = async (req, res) => {
@@ -298,7 +302,7 @@ const getHRLeaveRequests = async (req, res) => {
 
     const leavesCacheKey = `cache:leaves:hr:${req.query.status || ""}:${req.query.department || ""}:${req.query.search || ""}`;
     const cachedLeaves = await getCache(leavesCacheKey);
-    if (cachedLeaves) return res.json(cachedLeaves);
+    if (cachedLeaves && !req.query.page) return res.json(cachedLeaves);
 
     const filter = {};
     if (req.query.status) {
@@ -318,7 +322,7 @@ const getHRLeaveRequests = async (req, res) => {
 
     // Filter by search query (username, email, or employeeId)
     if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search, "i");
+      const searchRegex = new RegExp(String(req.query.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       leaves = leaves.filter(
         (leave) =>
           searchRegex.test(leave.employee?.username) ||
@@ -327,6 +331,15 @@ const getHRLeaveRequests = async (req, res) => {
       );
     }
 
+    const order = { Pending: 0, Approved: 1, Rejected: 2, Cancelled: 3 };
+    leaves.sort((a, b) => (order[a.status] ?? 4) - (order[b.status] ?? 4) || new Date(b.appliedAt || b.createdAt || 0) - new Date(a.appliedAt || a.createdAt || 0) || String(b._id).localeCompare(String(a._id)));
+    const page = Number(req.query.page);
+    if (page) {
+      if (!Number.isInteger(page) || page < 1) return res.status(400).json({ message: "Page must be a positive integer" });
+      const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 100);
+      const total = leaves.length;
+      return res.json({ data: leaves.slice((page - 1) * limit, page * limit), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    }
     await setCache(leavesCacheKey, leaves, 300);
     res.json(leaves);
   } catch (err) {
@@ -349,6 +362,11 @@ const handleHRLeave = async (req, res) => {
     if (!leave) {
       return res.status(404).json({ message: "Leave not found" });
     }
+    if (leave.status !== LEAVE_STATUS.PENDING) {
+      return res.status(409).json({ message: "Only pending leave requests can be decided" });
+    }
+    const policy = await getPolicy(leave.balanceYear || leave.startDate.getUTCFullYear());
+    if (policy.approvalMode === "admin") return res.status(403).json({ message: "This leave policy requires admin approval" });
 
     leave.status = action;
 
@@ -368,14 +386,34 @@ const handleHRLeave = async (req, res) => {
       leave.comment = reason;
     }
 
-    await leave.save();
+    const category = LEAVE_TYPE_TO_CATEGORY[leave.leaveType];
+    const balance = await getOrCreateBalance(leave.employee._id, leave.balanceYear || leave.startDate.getUTCFullYear());
+    const days = leave.workingDays || await getWorkingDays(leave.startDate, leave.endDate);
+    await withTransaction(async (session) => {
+      const options = session ? { session } : undefined;
+      await lockEmployeeLeave(leave.employee._id, session);
+      await reconcileCarryForward(leave.employee._id, session);
+      const freshLeave = await Leave.findById(leaveId).session(session);
+      const freshBalance = await require("../models/LeaveBalance").findById(balance._id).session(session);
+      if (!freshLeave || freshLeave.status !== LEAVE_STATUS.PENDING) { const error = new Error("Only pending leave requests can be decided"); error.status = 409; throw error; }
+      if (action === LEAVE_STATUS.APPROVED && availableDays(freshBalance[category]) < days) { const error = new Error("Insufficient leave balance for approval"); error.status = 409; throw error; }
+      freshLeave.status = action; freshLeave.reviewedBy = leave.reviewedBy; freshLeave.reviewedAt = leave.reviewedAt; freshLeave.comment = leave.comment;
+      freshBalance[category].pending = Math.max(0, freshBalance[category].pending - days);
+      if (action === LEAVE_STATUS.APPROVED) freshBalance[category].used += days;
+      await freshLeave.save(options);
+      await freshBalance.save(options);
+      await reconcileCarryForward(leave.employee._id, session);
+      await require("../models/EmailJob").create([{ to: leave.employee.email, subject: `Leave Request ${action}`, text: `Hi ${leave.employee.username},\n\nYour ${leave.leaveType} request from ${leave.startDate.toDateString()} to ${leave.endDate.toDateString()} was ${action.toLowerCase()}.${reason ? `\n\nComment: ${reason}` : ""}\n\nReviewed by: ${req.session.hr?.username || "HR"}` }], options);
+      await recordAuditLog(req, { eventType: "leave.decision", action: `${action} leave request ${leave._id}`, outcome: "success", statusCode: 200, details: { leaveId: leave._id, employeeId: leave.employee._id, action } }, { session, strict: true });
+    });
     await delCacheByPrefix("cache:leaves");
-    await sendLeaveDecisionEmail(leave, action, reason);
+    req.auditEventHandled = true;
+    try { await require("../models/Notification").create({ recipient: leave.employee._id, title: `Leave Request ${action}`, message: `Your leave request was ${action.toLowerCase()}.` }); } catch (err) { console.error("Leave notification failed:", err); }
 
-    res.json({ message: `Leave ${action.toLowerCase()} and email sent` });
+    res.json({ message: `Leave ${action.toLowerCase()} successfully` });
   } catch (err) {
     console.error("HR Leave Decision Error:", err);
-    res.status(500).json({ message: "Failed to process leave request" });
+    res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to process leave request" });
   }
 };
 
@@ -386,17 +424,46 @@ const hrgetAllEmployees = async (req, res) => {
       return res.status(401).json({ message: "Not logged in" });
     }
 
-    const key = "cache:employees:hr";
-    const cached = await getCache(key);
-    if (cached) return res.json(cached);
-
-    const employees = await User.find({ role: "employee" });
-    await setCache(key, employees, 300);
+    const employees = await User.find({ role: "employee" }).select("username email employeeId department phone gender profileImage joiningDate role");
     res.json(employees);
   } catch (err) {
     console.error("Error fetching employees:", err);
     res.status(500).json({ message: "Failed to fetch employees" });
   }
+};
+
+const getHREmployeeLeaveDetails = async (req, res) => {
+  try {
+    if (!req.session?.hrId) return res.status(401).json({ message: "Not logged in" });
+    const employee = await User.findOne({ _id: req.params.id, role: "employee" }).select("username email employeeId department phone gender profileImage joiningDate role");
+    if (!employee) return res.status(404).json({ message: "Employee not found" });
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const balance = await getOrCreateBalance(employee._id, year);
+    const categories = ["earned", "sick", "casual"].reduce((result, category) => {
+      result[category] = { ...balance[category].toObject(), available: availableDays(balance[category]) };
+      return result;
+    }, {});
+    const leaveHistory = await Leave.find({
+      employee: employee._id,
+      status: { $in: [LEAVE_STATUS.APPROVED, LEAVE_STATUS.REJECTED] },
+    }).select("leaveType status startDate endDate reason comment workingDays appliedAt reviewedAt reviewedBy").sort({ appliedAt: -1, createdAt: -1 });
+    res.json({ employee, year, categories, leaveHistory });
+  } catch (err) {
+    console.error("Get HR employee leave details error:", err);
+    res.status(500).json({ message: "Failed to fetch employee leave details" });
+  }
+};
+
+const reviewHRLeaveCancellation = async (req, res) => {
+  try {
+    if (!req.session?.hrId) return res.status(401).json({ message: "Not logged in" });
+    const { action, comment } = req.body;
+    if (!["Approved", "Rejected"].includes(action)) return res.status(400).json({ message: "Action must be Approved or Rejected" });
+    await reviewCancellation(req.params.leaveId, action, comment, { username: req.session.hr?.username || "HR", role: "HR" }, (session) => recordAuditLog(req, { eventType: "leave.cancellation_decision", action: `${action} leave cancellation`, outcome: "success", statusCode: 200, details: { leaveId: req.params.leaveId, decision: action } }, { session, strict: true }));
+    await delCacheByPrefix("cache:leaves");
+    req.auditEventHandled = true;
+    res.json({ message: `Cancellation ${action.toLowerCase()}` });
+  } catch (err) { res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to review cancellation" }); }
 };
 
 // ✅ Upload HR Profile Picture
@@ -467,6 +534,8 @@ module.exports = {
   getHRLeaveRequests,
   handleHRLeave,
   hrgetAllEmployees,
+  getHREmployeeLeaveDetails,
+  reviewHRLeaveCancellation,
   uploadHRProfilePicture,
   removeHRProfilePicture
 };

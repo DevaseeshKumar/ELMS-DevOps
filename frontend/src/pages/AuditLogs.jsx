@@ -28,6 +28,29 @@ const AuditLogs = () => {
   const [deleteTo, setDeleteTo] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [expandedLogId, setExpandedLogId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [confirmSelected, setConfirmSelected] = useState(false);
+  const [deletingSelected, setDeletingSelected] = useState(false);
+
+  const setPreset = (preset) => {
+    const end = new Date();
+    const start = new Date(end);
+    if (preset === "month") start.setDate(1), start.setHours(0, 0, 0, 0);
+    else if (preset === "older" || preset === "all") { start.setFullYear(1970, 0, 1); start.setHours(0, 0, 0, 0); if (preset === "older") end.setDate(end.getDate() - 90); }
+    else start.setDate(start.getDate() - Number(preset));
+    const localValue = (date) => { const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000); return local.toISOString().slice(0, 16); };
+    setDeleteFrom(localValue(start)); setDeleteTo(localValue(end));
+  };
+
+  const deleteSelected = async () => {
+    setDeletingSelected(true);
+    try {
+      const response = await axios.post(`${import.meta.env.VITE_API_BASE_URL || ""}/api/admin/audit-logs/delete-selected`, { ids: selectedIds }, { withCredentials: true });
+      toast.success(`${response.data.deletedCount} audit log(s) deleted`);
+      setSelectedIds([]); setConfirmSelected(false); await fetchLogs(page);
+    } catch (error) { toast.error(error.response?.data?.message || "Failed to delete selected logs"); }
+    finally { setDeletingSelected(false); }
+  };
 
   useEffect(() => {
     if (!loading && !admin) {
@@ -299,6 +322,7 @@ const AuditLogs = () => {
       <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
         <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
           <tr>
+            <th className="px-3 py-3"><input type="checkbox" aria-label="Select all logs on this page" checked={logs.length > 0 && logs.every((log) => selectedIds.includes(log._id))} onChange={(e) => setSelectedIds(e.target.checked ? logs.map((log) => log._id) : [])} /></th>
             <th className="px-5 py-3 w-8"></th>
             <th className="px-5 py-3">Time</th>
             <th className="px-5 py-3">Type</th>
@@ -329,6 +353,7 @@ const AuditLogs = () => {
                   } ${hasApiCalls ? "cursor-pointer" : ""}`}
                   onClick={() => hasApiCalls && toggleLogDetails(log._id)}
                 >
+                  <td className="px-3 py-4"><input type="checkbox" aria-label={`Select log ${log.action || log._id}`} checked={selectedIds.includes(log._id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSelectedIds((current) => e.target.checked ? [...current, log._id] : current.filter((id) => id !== log._id))} /></td>
                   {/* Expand chevron */}
                   <td className="px-3 py-4 text-center">
                     {hasApiCalls ? (
@@ -421,7 +446,7 @@ const AuditLogs = () => {
                 {/* --- Expanded dropdown: Backend API Calls --- */}
                 {isExpanded && hasApiCalls && (
                   <tr className="bg-slate-50/80 dark:bg-slate-800/40">
-                    <td colSpan="8" className="px-0 py-0">
+                    <td colSpan="9" className="px-0 py-0">
                       <div
                         className="overflow-hidden"
                         style={{
@@ -655,37 +680,20 @@ const AuditLogs = () => {
           </button>
         </form>
 
-        <form onSubmit={handleDeleteRange} className="grid grid-cols-1 lg:grid-cols-5 gap-3 bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 rounded-2xl p-4 shadow-sm mb-6">
-          <div className="lg:col-span-2">
-            <label htmlFor="audit-delete-from" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Delete from</label>
-            <input
-              id="audit-delete-from"
-              type="datetime-local"
-              value={deleteFrom}
-              onChange={(e) => setDeleteFrom(e.target.value)}
-              className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500"
-            />
+        <div className="flex flex-wrap gap-2 mb-3">{[["7", "Last 7 days"], ["30", "Last 30 days"], ["month", "This month"], ["older", "Older than 90 days"], ["all", "All time"]].map(([value, label]) => <button type="button" key={value} onClick={() => setPreset(value)} className="border rounded-lg px-3 py-2 text-sm dark:text-white">{label}</button>)}</div>
+        <form onSubmit={handleDeleteRange} className="flex flex-wrap items-end gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 mb-6">
+          <div className="flex-1 min-w-[200px]">
+            <label htmlFor="audit-delete-from" className="block text-sm font-medium mb-1">Delete logs from</label>
+            <input id="audit-delete-from" type="datetime-local" value={deleteFrom} onChange={(e) => setDeleteFrom(e.target.value)} className="w-full border rounded-lg px-3 py-2 dark:bg-slate-700 dark:text-white" />
           </div>
-          <div className="lg:col-span-2">
-            <label htmlFor="audit-delete-to" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Delete to</label>
-            <input
-              id="audit-delete-to"
-              type="datetime-local"
-              value={deleteTo}
-              onChange={(e) => setDeleteTo(e.target.value)}
-              className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500"
-            />
+          <div className="flex-1 min-w-[200px]">
+            <label htmlFor="audit-delete-to" className="block text-sm font-medium mb-1">Until</label>
+            <input id="audit-delete-to" type="datetime-local" value={deleteTo} onChange={(e) => setDeleteTo(e.target.value)} className="w-full border rounded-lg px-3 py-2 dark:bg-slate-700 dark:text-white" />
           </div>
-          <div className="lg:col-span-1 flex items-end">
-            <button
-              type="submit"
-              className="w-full bg-red-800 text-white px-5 py-3 rounded-xl font-semibold hover:bg-red-900 transition shadow-md"
-            >
-              Delete Range
-            </button>
-          </div>
+          <button type="submit" className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold">Delete logs</button>
         </form>
 
+        <button type="button" disabled={!selectedIds.length} onClick={() => setConfirmSelected(true)} className="mb-3 bg-red-600 text-white rounded-lg px-4 py-2 disabled:opacity-50">Delete selected ({selectedIds.length})</button>
         <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Recent entries</h2>
@@ -715,12 +723,14 @@ const AuditLogs = () => {
 
       <Footer />
 
+      {confirmSelected && <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"><div role="dialog" aria-modal="true" aria-labelledby="delete-selected-title" className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-xl max-w-sm w-full"><h3 id="delete-selected-title" className="font-bold text-lg">Delete selected logs?</h3><p className="text-sm mt-2 mb-5">Permanently delete {selectedIds.length} selected log(s)? This cannot be undone.</p><div className="flex justify-end gap-3"><button onClick={() => setConfirmSelected(false)} className="border rounded px-4 py-2">Cancel</button><button onClick={deleteSelected} disabled={deletingSelected} className="bg-red-600 text-white rounded px-4 py-2 disabled:opacity-50">{deletingSelected ? "Deleting…" : "Delete"}</button></div></div></div>}
+
       {deleteConfirmOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xl max-w-sm w-full mx-4 border border-slate-200 dark:border-slate-700">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Confirm Delete</h3>
             <p className="text-slate-600 dark:text-slate-300 mb-6">
-              Are you sure you want to delete audit logs from {new Date(deleteFrom).toLocaleString()} to {new Date(deleteTo).toLocaleString()}?
+              Permanently delete audit logs from {new Date(deleteFrom).toLocaleString()} to {new Date(deleteTo).toLocaleString()}? This cannot be undone.
             </p>
             <div className="flex justify-end gap-3">
               <button

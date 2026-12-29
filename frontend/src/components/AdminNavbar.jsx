@@ -180,6 +180,8 @@ const AdminNavbar = () => {
     { label: "Approve HR", icon: <FaClipboardList />, path: "/admin/hr-approvals", badge: pendingHRsCount },
     { label: "Add Employee", icon: <FaUserPlus />, path: "/admin/add-employee" },
     { label: "Leaves", icon: <FaClipboardList />, path: "/admin/leave-decision/leaveId", badge: pendingLeavesCount },
+    { label: "Leave Settings", icon: <FaClipboardList />, path: "/admin/leave-settings" },
+    { label: "Failed Leave Emails", icon: <FaEnvelope />, path: "/admin/leave-email-failures" },
     { label: "Messages", icon: <FaEnvelope />, path: "/messages", badge: unreadMessagesCount },
     { label: "Audit Logs", icon: <FaHistory />, path: "/admin/audit-logs" },
     { label: "Profile", icon: <FaUser />, path: "/admin/profile" },

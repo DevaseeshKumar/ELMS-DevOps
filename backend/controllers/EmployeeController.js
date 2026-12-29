@@ -3,9 +3,13 @@ const { getCache, setCache, delCache, delCacheByPrefix } = require("../utils/cac
 const Leave = require("../models/Leave");
 const bcrypt = require("bcryptjs");
 const { BCRYPT_SALT_ROUNDS, LEAVE_STATUS } = require("../utils/constants");
+const { LEAVE_TYPE_TO_CATEGORY, getWorkingDays, availableDays, getOrCreateBalance } = require("../services/leaveBalanceService");
 const { generateResetToken } = require("../utils/tokenUtils");
 const { sendPasswordResetEmail } = require("../utils/emailService");
 const { recordAuditLog } = require("../utils/auditLogger");
+const Holiday = require("../models/Holiday");
+const { withTransaction } = require("../utils/transaction");
+const { reconcileCarryForward } = require("../services/carryForwardService");
 
 // ✅ Employee Login
 const loginEmployee = async (req, res) => {
@@ -140,13 +144,50 @@ const applyLeave = async (req, res) => {
       return res.status(401).json({ message: "Session expired. Please login again" });
     }
 
-    const { startDate, endDate, reason, leaveType, latitude, longitude } = req.body;
+    const { startDate, endDate, reason, leaveType, latitude, longitude, locationConsent } = req.body;
+    if (locationConsent !== true) return res.status(400).json({ message: "Consent is required before location metadata can be collected" });
+    const parsedLatitude = Number(latitude);
+    const parsedLongitude = Number(longitude);
+    if (latitude === null || latitude === undefined || latitude === "" || longitude === null || longitude === undefined || longitude === "" || !Number.isFinite(parsedLatitude) || !Number.isFinite(parsedLongitude) || parsedLatitude < -90 || parsedLatitude > 90 || parsedLongitude < -180 || parsedLongitude > 180) {
+      return res.status(400).json({ message: "Valid GPS latitude and longitude are required to apply for leave" });
+    }
 
     const start = new Date(startDate);
     const end = new Date(endDate);
+    const category = LEAVE_TYPE_TO_CATEGORY[leaveType];
+
+    if (!category || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+      return res.status(400).json({ message: "Provide a valid leave type and date range" });
+    }
+    const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 1);
+    if (start < tomorrow) return res.status(400).json({ message: "Leave can be applied only from tomorrow onward" });
+    if (start.getUTCFullYear() !== end.getUTCFullYear()) {
+      return res.status(400).json({ message: "A leave request cannot span two leave years" });
+    }
+
+    const workingDays = await getWorkingDays(start, end);
+    if (!workingDays) {
+      return res.status(400).json({ message: "The selected range contains no working days" });
+    }
+
+    const overlappingLeave = await Leave.exists({
+      employee: req.session.user._id,
+      status: { $in: [LEAVE_STATUS.PENDING, LEAVE_STATUS.APPROVED] },
+      startDate: { $lte: end },
+      endDate: { $gte: start },
+    });
+    if (overlappingLeave) {
+      return res.status(409).json({ message: "You already have a pending or approved leave in this date range" });
+    }
+
+    const balance = await getOrCreateBalance(req.session.user._id, start.getUTCFullYear());
+    if (availableDays(balance[category]) < workingDays) {
+      return res.status(400).json({ message: `Insufficient ${leaveType.toLowerCase()} balance`, availableDays: availableDays(balance[category]) });
+    }
 
     const forwarded = req.headers['x-forwarded-for'];
     const ipAddress = forwarded ? forwarded.split(',')[0] : req.socket.remoteAddress;
+    if (!ipAddress) return res.status(400).json({ message: "A verifiable IP address is required to apply for leave" });
 
     const leave = new Leave({
       employee: req.session.user._id,
@@ -154,13 +195,28 @@ const applyLeave = async (req, res) => {
       endDate: end,
       reason,
       leaveType,
+      workingDays,
+      balanceYear: start.getUTCFullYear(),
       status: LEAVE_STATUS.PENDING,
-      latitude: latitude || null,
-      longitude: longitude || null,
+      latitude: parsedLatitude,
+      longitude: parsedLongitude,
       ipAddress: ipAddress || null
+      ,geoLocationConsentAt: new Date()
     });
-
-    await leave.save();
+    await withTransaction(async (session) => {
+      const options = session ? { session } : undefined;
+      await User.updateOne({ _id: req.session.user._id }, { $inc: { leaveRevision: 1 }, $set: { geoLocationConsentAt: new Date() } }, options);
+      await reconcileCarryForward(req.session.user._id, session);
+      const overlap = await Leave.exists({ employee: req.session.user._id, status: { $in: [LEAVE_STATUS.PENDING, LEAVE_STATUS.APPROVED] }, startDate: { $lte: end }, endDate: { $gte: start } }).session(session);
+      if (overlap) { const error = new Error("You already have a pending or approved leave in this date range"); error.status = 409; throw error; }
+      const current = await require("../models/LeaveBalance").findById(balance._id).session(session);
+      if (availableDays(current[category]) < workingDays) { const error = new Error("Insufficient leave balance"); error.status = 409; throw error; }
+      await leave.save(options);
+      current[category].pending += workingDays;
+      await current.save(options);
+      await recordAuditLog(req, { eventType: "leave.application", action: "Submitted leave request", outcome: "success", statusCode: 201, details: { leaveId: leave._id, employeeId: req.session.user._id, leaveType, startDate: start.toISOString(), endDate: end.toISOString(), workingDays } }, { session, strict: true });
+    });
+    req.auditEventHandled = true;
     await delCacheByPrefix("cache:leaves");
 
     try {
@@ -181,7 +237,7 @@ const applyLeave = async (req, res) => {
     res.status(201).json({ message: "Leave applied successfully" });
   } catch (err) {
     console.error("Apply Leave Error:", err);
-    res.status(500).json({ message: "Failed to apply for leave" });
+    res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to apply for leave" });
   }
 };
 
@@ -221,6 +277,56 @@ const getMyLeaves = async (req, res) => {
     console.error("Error fetching employee leaves:", err);
     res.status(500).json({ message: "Failed to fetch leaves" });
   }
+};
+
+const getMyLeaveBalance = async (req, res) => {
+  try {
+    if (!req.session?.user?._id) return res.status(401).json({ message: "Not logged in" });
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const balance = await getOrCreateBalance(req.session.user._id, year);
+    const categories = ["earned", "sick", "casual"].reduce((result, category) => {
+      result[category] = { ...balance[category].toObject(), available: availableDays(balance[category]) };
+      return result;
+    }, {});
+    res.json({ year, categories });
+  } catch (err) {
+    console.error("Get leave balance error:", err);
+    res.status(500).json({ message: "Failed to fetch leave balance" });
+  }
+};
+
+const requestLeaveCancellation = async (req, res) => {
+  try {
+    if (!req.session?.user?._id) return res.status(401).json({ message: "Not logged in" });
+    const leave = await Leave.findOne({ _id: req.params.leaveId, employee: req.session.user._id });
+    if (!leave) return res.status(404).json({ message: "Leave request not found" });
+    if (![LEAVE_STATUS.PENDING, LEAVE_STATUS.APPROVED].includes(leave.status)) return res.status(400).json({ message: "Only pending or approved leave can be cancelled" });
+    const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 1);
+    if (new Date(leave.startDate) < tomorrow) return res.status(400).json({ message: "Cancellation is allowed only for leave starting tomorrow or later" });
+    if (leave.changeRequest?.status === "Pending") return res.status(409).json({ message: "A change request is already pending" });
+    await withTransaction(async (session) => {
+      const current = await Leave.findOne({ _id: req.params.leaveId, employee: req.session.user._id }).session(session);
+      if (!current || ![LEAVE_STATUS.PENDING, LEAVE_STATUS.APPROVED].includes(current.status) || current.changeRequest?.status === "Pending") { const error = new Error("Leave is no longer eligible for cancellation"); error.status = 409; throw error; }
+      const cutoff = new Date(); cutoff.setHours(0, 0, 0, 0); cutoff.setDate(cutoff.getDate() + 1);
+      if (current.startDate < cutoff) { const error = new Error("Cancellation is allowed only for leave starting tomorrow or later"); error.status = 400; throw error; }
+      current.changeRequest = { type: "Cancellation", reason: String(req.body.reason || "").trim(), requestedAt: new Date(), status: "Pending" };
+      await current.save(session ? { session } : undefined);
+      await recordAuditLog(req, { eventType: "leave.cancellation_requested", action: "Requested leave cancellation", outcome: "success", statusCode: 200, details: { leaveId: current._id, employeeId: req.session.user._id } }, { session, strict: true });
+    });
+    await delCacheByPrefix("cache:leaves");
+    req.auditEventHandled = true;
+    res.json({ message: "Cancellation request sent for review" });
+  } catch (err) { res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to request cancellation" }); }
+};
+
+const getPublicHolidays = async (req, res) => {
+  try {
+    if (!req.session?.user?._id) return res.status(401).json({ message: "Not logged in" });
+    const year = Number(req.query.year);
+    const filter = { isActive: true };
+    if (year) filter.year = year;
+    res.json(await Holiday.find(filter).select("date name year").sort({ date: 1 }));
+  } catch (err) { res.status(500).json({ message: "Failed to fetch public holidays" }); }
 };
 
 // ✅ Get My Profile
@@ -373,6 +479,9 @@ module.exports = {
   applyLeave,
   getLoggedInEmployee,
   getMyLeaves,
+  getMyLeaveBalance,
+  requestLeaveCancellation,
+  getPublicHolidays,
   getMyProfile,
   updateMyProfile,
   uploadEmployeeProfilePicture,

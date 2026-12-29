@@ -120,15 +120,41 @@ describe("Employee API — /api/employee", () => {
 
   // ─── POST /api/employee/apply-leave ───────────────────────────────────────
   describe("POST /apply-leave", () => {
+    it("rolls back a leave application when its audit entry fails", async () => {
+      const date = new Date(); date.setUTCDate(date.getUTCDate() + 35);
+      while ([0, 6].includes(date.getUTCDay()) || !(await require("../services/leaveBalanceService").getWorkingDays(date.toISOString().slice(0, 10), date.toISOString().slice(0, 10)))) date.setUTCDate(date.getUTCDate() + 1);
+      const day = date.toISOString().slice(0, 10);
+      require("../utils/auditLogger").recordAuditLog.mockRejectedValueOnce(new Error("Audit unavailable"));
+      const response = await request(app).post("/api/employee/apply-leave").set("Cookie", getEmployeeCookie()).send({ startDate: day, endDate: day, reason: "Audit failure test", leaveType: "Casual Leave", latitude: 12.97, longitude: 77.59, locationConsent: true });
+      expect(response.status).toBe(500);
+      expect(await Leave.countDocuments({ employee: getTestEmployee()._id, reason: "Audit failure test" })).toBe(0);
+      const balance = await require("../models/LeaveBalance").findOne({ employee: getTestEmployee()._id, year: date.getUTCFullYear() });
+      expect(balance.casual.pending).toBe(0);
+    });
+    it("rejects one of two simultaneous overlapping requests", async () => {
+      const date = new Date(); date.setUTCDate(date.getUTCDate() + 22);
+      while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() + 1);
+      const day = date.toISOString().slice(0, 10);
+      const body = { startDate: day, endDate: day, reason: "Concurrent request", leaveType: "Sick Leave", latitude: 12.97, longitude: 77.59, locationConsent: true };
+      const responses = await Promise.all([1, 2].map(() => request(app).post("/api/employee/apply-leave").set("Cookie", getEmployeeCookie()).send(body)));
+      expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    });
     it("should apply for leave successfully", async () => {
+      const date = new Date();
+      date.setUTCDate(date.getUTCDate() + 14);
+      while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() + 1);
+      const futureDate = date.toISOString().slice(0, 10);
       const res = await request(app)
         .post("/api/employee/apply-leave")
         .set("Cookie", getEmployeeCookie())
         .send({
-          startDate: "2026-08-15",
-          endDate: "2026-08-17",
+          startDate: futureDate,
+          endDate: futureDate,
           reason: "Family vacation",
           leaveType: "Casual Leave",
+          latitude: 12.9716,
+          longitude: 77.5946,
+          locationConsent: true,
           latitude: 12.9716,
           longitude: 77.5946,
         });
@@ -146,6 +172,19 @@ describe("Employee API — /api/employee", () => {
       });
 
       expect(res.status).toBe(401);
+    });
+  });
+
+  describe("POST /leaves/:leaveId/cancellation", () => {
+    it("rolls back the cancellation request if its audit entry fails", async () => {
+      const start = new Date(); start.setUTCDate(start.getUTCDate() + 14);
+      const leave = await Leave.create({ employee: getTestEmployee()._id, startDate: start, endDate: start, leaveType: "Casual Leave", reason: "Test", status: "Approved", workingDays: 1, balanceYear: start.getUTCFullYear() });
+      const audit = require("../utils/auditLogger").recordAuditLog;
+      audit.mockRejectedValueOnce(new Error("Audit unavailable"));
+      const response = await request(app).post(`/api/employee/leaves/${leave._id}/cancellation`).set("Cookie", getEmployeeCookie()).send({ reason: "Change of plans" });
+      expect(response.status).toBe(500);
+      const saved = await Leave.findById(leave._id);
+      expect(saved.changeRequest?.status).not.toBe("Pending");
     });
   });
 

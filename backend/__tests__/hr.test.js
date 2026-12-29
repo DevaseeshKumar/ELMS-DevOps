@@ -340,6 +340,15 @@ describe("HR API — /api/hr", () => {
 
   // ─── GET /api/hr/hr-employees ─────────────────────────────────────────────
   describe("GET /hr-employees", () => {
+    it("does not expose employee credentials in directory or leave details", async () => {
+      const directory = await request(app).get("/api/hr/hr-employees").set("Cookie", getHRCookie());
+      const employee = directory.body.find((entry) => entry.email === "employee@test.com");
+      expect(employee).toBeDefined();
+      for (const key of ["password", "refreshTokens", "resetToken"]) expect(employee).not.toHaveProperty(key);
+      const details = await request(app).get(`/api/hr/hr-employees/${employee._id}/leave-details`).set("Cookie", getHRCookie());
+      expect(details.status).toBe(200);
+      for (const key of ["password", "refreshTokens", "resetToken"]) expect(details.body.employee).not.toHaveProperty(key);
+    });
     it("should list all employees", async () => {
       const res = await request(app)
         .get("/api/hr/hr-employees")
