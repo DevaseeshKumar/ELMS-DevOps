@@ -128,6 +128,8 @@ Jest configuration is in `backend/jest.config.js`; test cases are in `backend/__
 
 The checked-in `Jenkinsfile` checks out the Jenkins job's configured source using `checkout scm`, then runs `docker compose up --build -d`. The Compose command builds the backend and frontend images and starts the configured services on the Jenkins agent. Compose recreates services when their configuration or image has changed; the pipeline does not first run `docker compose down`.
 
+A GitHub webhook is configured in Jenkins to trigger the job when a commit is pushed to the configured repository/branch. The webhook configuration is maintained in GitHub and Jenkins rather than in this repository's `Jenkinsfile`. A local commit triggers the pipeline only after it is pushed and GitHub delivers the webhook.
+
 The pipeline reads its root `.env` from a Jenkins Secret file credential with the ID `elms-env-file`, copies it into the workspace for the Compose command, and deletes the workspace copy afterward. Configure that credential in Jenkins with the variables required by `docker-compose.yml` and the backend. It must include `mongodburl`, `JWT_SECRET`, and `VITE_API_BASE_URL`; email settings are needed if email delivery should work. The agent must be a Windows agent with the `bat` step and Docker Compose available. This pipeline does not run tests, dependency scanning, or a container scan; those would need separate stages if you want them enforced by CI.
 
 ## Deployment configuration
